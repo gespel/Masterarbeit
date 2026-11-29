@@ -2,3 +2,5 @@
 flow_vectors.csv
 *.csv
 .botkey
+*.pcap
+*.sshd.json

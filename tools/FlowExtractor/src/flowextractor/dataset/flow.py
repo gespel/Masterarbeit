@@ -61,8 +61,8 @@ class FlowTableManager:
     def get_number_of_flows(self):
         return len(self.flow_table)
 
-    def label_ssh_flows(self):
-        sshd_log.label_ssh_flows(self.flow_table.values())
+    def label_ssh_flows(self, mode=sshd_log.MODE_LIVE, log_file=None):
+        sshd_log.label_ssh_flows(self.flow_table.values(), mode=mode, log_file=log_file)
 
     def label_slowloris_flows(self, attacker_ip):
         slowloris.label_slowloris_flows(self.flow_table.values(), attacker_ip)
