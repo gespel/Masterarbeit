@@ -1,1 +1,1 @@
-sudo tcpdump -i eth0 -n -s 0 -B 65536 -Z "$USER" -w capture.pcap
+sudo tcpdump -i ens18 -n -s 0 -B 65536 -Z "$USER" -w capture.pcap
