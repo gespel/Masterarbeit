@@ -472,7 +472,7 @@ int main() {
 				"collisions: " C_RED "%.3f%%" C_RST "\n"
 				"inferred: " C_MAG "%f" C_RST " million flows/s\n"
 				"malicious: " C_RED "%.3f%%" C_RST "\n"
-				"rdma to host: " C_GRN "%.0f" C_RST " flows/s, lost: %lu, dropped: %lu, rdma errors: %lu\n",
+				"rdma to host: " C_GRN "%.0f" C_RST " flows/s\n",
 			((count - last) / (t - last_t)) / 1000000, 
 			count ? (double)cycles / count : 0.0,
 			used, 
@@ -481,19 +481,9 @@ int main() {
 			coll_pct, 
 			(inferred - last_inferred) / (t - last_t) / 1000000,
 			mal_pct,
-			(__atomic_load_n(&mal_received, __ATOMIC_RELAXED) - last_rx) / (t - last_t),
-			__atomic_load_n(&mal_lost, __ATOMIC_RELAXED),
-			st.mal_dropped,
-			st.sq_errors
+			(__atomic_load_n(&mal_received, __ATOMIC_RELAXED) - last_rx) / (t - last_t)
 		);
-		{
-			static uint64_t last_exp = 0, last_calls = 0, last_dpa_t = 0;
-			double dt = t - last_t;
-			fprintf(stderr, "debug: expired %.0f/s, handler calls %.0f/s, dpa ticks/s %.3e\n",
-				(st.expired - last_exp) / dt, (st.handler_calls - last_calls) / dt,
-				last_dpa_t ? (double)(st.dpa_time - last_dpa_t) / dt : 0.0);
-			last_exp = st.expired; last_calls = st.handler_calls; last_dpa_t = st.dpa_time;
-		}
+		
 		last_rx = __atomic_load_n(&mal_received, __ATOMIC_RELAXED);
 		last = count;
 		last_coll = coll;

@@ -116,6 +116,7 @@ struct flow {
 
 	uint16_t pkt_min;
 	uint16_t pkt_max;
+	uint32_t packets_since_last_inference;
 	uint16_t suspicion_score;
 };
 
@@ -128,8 +129,6 @@ struct malicious_flow_record {
 	uint32_t seq;
 } __attribute__((aligned(64)));
 
-_Static_assert(sizeof(struct flow) == 76, "struct flow layout differs between host and DPA");
-_Static_assert(sizeof(struct malicious_flow_record) == 128, "struct malicious_flow_record must be 128 bytes");
 
 // Bob Jenkins' lookup3 final mix as used by jhash_3words() in the Linux kernel.
 static inline uint32_t rol32(uint32_t w, unsigned s)

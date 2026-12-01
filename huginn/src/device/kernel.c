@@ -9,6 +9,7 @@
 
 #define NN_FEATURES 14
 #define NN_THRESHOLD (1 << (NN_SHIFT - 1))
+#define INSTANT_FLOW_FREE 1
 
 static inline uint16_t read_u16(const uint8_t *p) {
 	uint16_t v;
@@ -144,9 +145,12 @@ int infer_flow(struct pkt_ctx *c, struct flow *f) {
 	c->malicious += malicious;
 	if (malicious) {
 		mal_report(c, f, out[0]);
+
+		if (INSTANT_FLOW_FREE) {
+			flow_free(c, f);
+		}
 	}
 	
-	f->state = malicious ? FLOW_STATE_SUSPICIOUS : FLOW_STATE_INFERRED;
 	return malicious;
 }
 
@@ -155,7 +159,10 @@ static void flow_expire(struct pkt_ctx *c, struct flow *f) {
 		infer_flow(c, f);
 	}
 	c->expired++;
-	flow_free(c, f);
+	if (f->state != FLOW_STATE_NEW) {
+		flow_free(c, f);
+	}
+	
 }
 
 static void parse_five_tuple(const uint8_t *pkt, uint32_t len, struct five_tuple *t) {
@@ -238,6 +245,7 @@ static struct flow *flow_update(struct pkt_ctx *c, const struct five_tuple *t, u
 		f->urg_count = 0;
 		f->pkt_min = 0xffff;
 		f->pkt_max = 0;
+		f->packets_since_last_inference = 0;
 		f->suspicion_score = 0;
 		c->used++;
 		return f;
@@ -301,9 +309,11 @@ __dpa_global__ void pkt_handler(uint64_t arg) {
 			f->psh_count += t.psh;
 			f->fin_count += t.fin;
 			f->urg_count += t.urg;
+			f->packets_since_last_inference += 1;
 
-			if (f->state == FLOW_STATE_KNOWN && f->total_pkts == NUM_PCKGS_BEFORE_CLASSIFICATION) {
+			if (f->state != FLOW_STATE_SUSPICIOUS && f->packets_since_last_inference >= NUM_PCKGS_BEFORE_CLASSIFICATION) {
 				infer_flow(c, f);
+				f->packets_since_last_inference = 0;
 			}
 		}
 
