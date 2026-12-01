@@ -50,7 +50,7 @@ class FlowTableManager:
 
         if flow_hash not in self.flow_table:
             src_ip, dst_ip, src_port, dst_port, _ = five_tuple
-            self.flow_table[flow_hash] = Flow(flow_hash, src_ip, dst_ip, src_port, dst_port)
+            self.flow_table[flow_hash] = Flow(flow_hash, src_ip, dst_ip, src_port, dst_port, 8, 30)
 
         self.flow_table[flow_hash].add_packet(packet)
 

@@ -82,6 +82,7 @@ def main():
 
     arg = argparse.ArgumentParser()
     arg.add_argument("--model_path", type=str, required=True, help="Path to the model file")
+    arg.add_argument("--output_path", type=str, default="model.h", help="Output for model file")
 
     args = arg.parse_args()
 
@@ -89,4 +90,6 @@ def main():
         model_json = json.load(f)
         model_compiler = ModelCompiler()
         c_code = model_compiler.compile_mlp(model_json)
-        print(c_code)
+        #print(c_code)
+        with open(args.output_path, "w") as g:
+            g.write(c_code)
