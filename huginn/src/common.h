@@ -125,9 +125,8 @@ struct malicious_flow_record {
 	int16_t score;
 	uint16_t eu;
 	uint32_t ts;
-	uint8_t _pad[128 - sizeof(struct flow) - 12];
 	uint32_t seq;
-} __attribute__((aligned(64)));
+};
 
 
 // Bob Jenkins' lookup3 final mix as used by jhash_3words() in the Linux kernel.
