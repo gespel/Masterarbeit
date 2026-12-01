@@ -44,6 +44,98 @@ Ein RDMA Write, den die DPA selbst postet (der Weg hier), ist dort noch nicht ge
 
 Jede der 176 EUs (11 Kerne × 16) bekommt ihr eigenes Set aus Objekten. Damit hat jeder Ring genau einen Schreiber, und zwischen den EUs braucht es weder Locks noch Atomics.
 
+## Abbildung: Das Prinzip in vier Schritten
+
+![RDMA WRITE von der DPA zum Host](rdma_objekte.png)
+
+Erzeugt mit [rdma_objekte.py](rdma_objekte.py).
+
+Die DPA trennt **Daten** und **Aufträge**:
+
+- Im **Staging-Ring** liegen die Flows selbst.
+- In der **Send Queue** liegen nur kurze Aufträge (WQEs), z. B. „kopiere Slot *k* in den Host-Ring“.
+
+Danach arbeitet die DPA nicht mehr mit, den Rest erledigt die NIC:
+
+1. `dqp` liest den Auftrag aus der Send Queue.
+2. `dqp` liest die Flow-Daten aus dem Staging-Ring.
+3. `dqp` schickt sie per RDMA WRITE an `rqp`.
+4. `rqp` schreibt sie in den Host-Ring, an dieselbe Stelle wie im Staging-Ring.
+
+**`dqp` und `rqp`** sind die beiden Enden einer Verbindung, so wie zwei Sockets bei TCP. Sie liegen als Einträge in der NIC, nicht im Speicher. Jede QP („Queue Pair“) hat eigentlich zwei Queues: eine Send Queue (SQ) und eine Receive Queue (RQ). Bei RDMA WRITE bestimmt aber der Sender, wohin geschrieben wird. Deshalb braucht nur `dqp` eine SQ, und `rqp` hat gar keine Queue.
+
+## Abbildung: Momentaufnahme einer EU
+
+![Export bösartiger Flows DPA → Host](rdma_malicious_flows.png)
+
+Erzeugt mit [rdma_malicious_flows.py](rdma_malicious_flows.py) (`python3 rdma_malicious_flows.py` schreibt PNG und PDF).
+
+Die Abbildung zeigt **eine** EU zu **einem** Zeitpunkt. Sie hat drei Bänder, eins pro Domäne:
+
+| Band | Wer arbeitet dort | Pfeilfarbe |
+|---|---|---|
+| DPA (blau) | Software der EU: `mal_report`, `mal_flush`, `sq_poll` | blau |
+| ConnectX-NIC (orange) | Hardware: die beiden QPs `dqp` und `rqp`, DMA, CQEs | orange |
+| Host (grün) | Thread `mal_consumer` auf dem Arm | grün |
+
+Durchgezogene Pfeile schreiben, gestrichelte lesen. Die Ringe sind verkürzt: 16 statt 1024 Records, 10 statt 64 WQEs, 8 statt 64 CQEs. Die Zahl in einem Slot ist die `seq` des Records, der dort gerade liegt.
+
+### Wie man die Ringe liest
+
+Ein Record mit Zähler *n* bekommt `seq = n + 1` und liegt in Slot `n & 15` (im echten Code `n & 1023`). Daher stehen im Staging-Ring vorne 17…27 (aktuelle Runde) und hinten noch 12…16 (vorige Runde, grau beschriftet = frei).
+
+Die drei Zähler unter `mal_stage` teilen den Ring in Abschnitte, genau wie im Diagramm unter [Indizes](#indizes):
+
+| Slots | seq | Farbe | Zustand |
+|---|---|---|---|
+| 0–2 | 17–19 | grau | `< mal_acked = 19`: von der NIC gelesen und bestätigt, Slot darf überschrieben werden |
+| 3–6 | 20–23 | orange | `[mal_acked, mal_posted)`: WQE ist gepostet, die NIC hat noch nicht bestätigt |
+| 7–10 | 24–27 | blau | `[mal_posted, mal_pi)`: von `mal_report` geschrieben, aber noch kein WQE |
+| 11–15 | 12–16 | weiß | frei, nächster Record kommt nach Slot 11 (`mal_pi = 27`) |
+
+Die blauen Records 24–27 gehen beim nächsten `mal_flush` raus, also am Ende des laufenden `pkt_handler`-Aufrufs. Die orangen 20–23 sind unterwegs. Ihre Staging-Slots bleiben belegt, bis ein CQE sie freigibt, denn die NIC liest die Daten asynchron (Schritt 5).
+
+Der **Host-Ring** hat dasselbe Layout, Slot *k* auf der DPA landet in Slot *k* auf dem Host. Dort sieht man:
+
+- Slots 0–1 (seq 17, 18): schon von `mal_consumer` verarbeitet, `ci[i] = 18`.
+- Slot 2 (seq 19, grün): angekommen, noch nicht gelesen. Der Consumer erwartet `ci + 1 = 19`, findet genau das und ruft beim nächsten Durchlauf `handle_malicious` auf.
+- Slots 3–6 (orange): Hier schreibt der RDMA Write für 20–23 gerade hinein. Solange er nicht durch ist, steht dort noch die alte Runde (seq 4–7). Der Consumer sieht `seq < expected` und geht zur nächsten EU weiter. Er liest also nie einen alten Record doppelt.
+- Slots 7–15: alte Runde (8–16), werden erst in späteren Writes überschrieben.
+
+**Send Queue und CQ:** In `sq_ring` sind zwei WQEs abgeschlossen (grau, links von `sq_ci`) und drei offen (orange, zwischen `sq_ci` und `sq_pi`). Nur der mittlere trägt ein **S**, ist also signalisiert (siehe [Selective Signaling](#3-sq_post-ein-wqe)). In `sq_cq_ring` ist ein CQE schon verbraucht (grau) und einer neu (orange) an der Position `sq_cq_ci`. Den holt `sq_poll` beim nächsten Aufruf ab und schiebt damit `sq_ci` und `mal_acked` nach vorn.
+
+### Die Schritte 1–10
+
+Die Nummern in der Abbildung folgen einem Record von der Erkennung bis zur Ausgabe. Farbe der Nummer = wer den Schritt ausführt.
+
+| # | Wer | Was | Abschnitt |
+|---|---|---|---|
+| 1 | DPA | `mal_report` kopiert den Flow nach `mal_stage[mal_pi & M]`, setzt `seq = mal_pi + 1`, `mal_pi++`. Nur lokaler DPA-Speicher. | [1.](#1-mal_report-flow-in-den-staging-ring) |
+| 2 | DPA | `mal_flush` baut für `[mal_posted, mal_pi)` einen WQE (zwei bei Umbruch am Ringende) in `sq_ring`. | [2.](#2-mal_flush-alle-neuen-records-auf-einmal-posten) |
+| 3 | DPA | Fence, dann Doorbell mit `sq_pi` an die NIC. Ab hier arbeitet der DPA-Thread weiter, ohne zu warten. | [2.](#2-mal_flush-alle-neuen-records-auf-einmal-posten) |
+| 4 | NIC | `dqp` liest den neuen WQE aus `sq_ring`. | [4.](#4-was-die-nic-macht) |
+| 5 | NIC | `dqp` liest die Records per `mal_lkey` aus `mal_stage + off`. | [4.](#4-was-die-nic-macht) |
+| 6 | NIC | RDMA Write `dqp → rqp`. Beide QPs sitzen auf derselben NIC (Loopback), das Paket erreicht nie das Kabel. | [Verbindungsparameter](#warum-diese-verbindungsparameter) |
+| 7 | NIC | `rqp` prüft `mal_rkey` gegen die Host-MR und schreibt per DMA nach `mal_raddr + off`, also in denselben Slot wie auf der DPA. | [4.](#4-was-die-nic-macht) |
+| 8 | NIC | Nach dem ACK schreibt `dqp` einen CQE in `sq_cq_ring`, aber nur für signalisierte WQEs (jeder 16. oder Ring halb voll). | [3.](#3-sq_post-ein-wqe) |
+| 9 | DPA | `sq_poll` liest den CQE, setzt `sq_ci` und `mal_acked = sq_rec_end[wc]` und meldet der NIC über `sq_cq_dbr`, dass der CQE-Slot frei ist. | [5.](#5-sq_poll-completions-abräumen) |
+| 10 | Host | `mal_consumer` liest `seq` mit Acquire. Ist es `ci + 1`, wird der Record verarbeitet. | [Host](#host-mal_consumer) |
+
+Schritte 1–3 kosten die DPA nur lokale Speicherzugriffe und einen MMIO-Store (Doorbell). Die eigentliche Datenbewegung, 4–8, macht die NIC allein. Das ist der Vorteil gegenüber dem Window aus [Warum RDMA](#warum-rdma-und-kein-flexio-window).
+
+### Zwei Kreisläufe, kein gemeinsamer
+
+In der Abbildung gibt es zwei getrennte Rückkopplungen:
+
+- **DPA ↔ NIC:** Schritt 8 → 9 gibt Staging-Slots frei. Das ist der einzige Gegendruck. Fehlt er (Ring voll), verwirft `mal_report` neue Flows (`dropped`).
+- **NIC → Host:** Schritt 7 → 10 ist eine Einbahnstraße. Der Host meldet nicht zurück, wie weit er gelesen hat (Kasten „Kein Rückkanal zur DPA“). Ist er zu langsam, überschreibt Schritt 7 ungelesene Slots, und der Consumer erkennt das am Sprung in `seq` (`lost`).
+
+Die Staging-Slots sind also durch die NIC abgesichert, die Host-Slots nicht. Das ist gewollt: Die DPA soll nie auf den Arm warten.
+
+### Aufbau eines WQE (unten rechts)
+
+Die vier 16-Byte-Segmente entsprechen der Tabelle in [3. `sq_post`](#3-sq_post-ein-wqe). Wichtig ist, dass Quelle (`mal_stage + off`) und Ziel (`mal_raddr + off`) denselben Offset benutzen. Deshalb reicht ein einziger WQE für einen zusammenhängenden Bereich, und nur der Umbruch am Ringende erzwingt einen zweiten.
+
 ## Objekte pro EU
 
 | Objekt | Liegt in | Schreibt | Liest | Angelegt in |
