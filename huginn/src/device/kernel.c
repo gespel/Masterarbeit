@@ -144,12 +144,18 @@ int infer_flow(struct pkt_ctx *c, struct flow *f) {
 	c->malicious += malicious;
 	if (malicious) {
 		mal_report(c, f, out[0]);
-		//__atomic_store_n(&f->state, FLOW_STATE_SUSPICIOUS, __ATOMIC_RELAXED); // other EUs read it concurrently
-		flow_free(c, f);
-	} else {
-		flow_free(c, f);
 	}
+	
+	f->state = malicious ? FLOW_STATE_SUSPICIOUS : FLOW_STATE_INFERRED;
 	return malicious;
+}
+
+static void flow_expire(struct pkt_ctx *c, struct flow *f) {
+	if (f->state == FLOW_STATE_KNOWN) {
+		infer_flow(c, f);
+	}
+	c->expired++;
+	flow_free(c, f);
 }
 
 static void parse_five_tuple(const uint8_t *pkt, uint32_t len, struct five_tuple *t) {
@@ -204,13 +210,7 @@ static struct flow *flow_update(struct pkt_ctx *c, const struct five_tuple *t, u
 		struct flow *f = &bucket[i];
 
 		if (flow_expired(f, (uint32_t)__dpa_thread_time())) {
-			int malicious = infer_flow(c, f);
-			if(malicious) {
-				flow_free(c, f);
-			}
-			else {
-				flow_free(c, f);
-			}
+			flow_expire(c, f);
 		}
 
 		if (f->state == FLOW_STATE_NEW) {
@@ -250,15 +250,8 @@ static inline void bucket_cleaner(struct pkt_ctx *c, struct flow *bucket, unsign
 	for (unsigned int i = 0; i < size; i++) {
 		struct flow *f = &bucket[i];
 
-		if (f->state != FLOW_STATE_NEW && now - f->last_seen > 10000000) { // 10 seconds
-			int malicious = infer_flow(c, f);
-
-			if (malicious) {
-				flow_free(c, f);
-			}
-			else {
-				flow_free(c, f);
-			}
+		if (flow_expired(f, now)) {
+			flow_expire(c, f);
 		}
 	}
 }
@@ -309,7 +302,7 @@ __dpa_global__ void pkt_handler(uint64_t arg) {
 			f->fin_count += t.fin;
 			f->urg_count += t.urg;
 
-			if (f->total_pkts == NUM_PCKGS_BEFORE_CLASSIFICATION) {
+			if (f->state == FLOW_STATE_KNOWN && f->total_pkts == NUM_PCKGS_BEFORE_CLASSIFICATION) {
 				infer_flow(c, f);
 			}
 		}
@@ -323,6 +316,7 @@ __dpa_global__ void pkt_handler(uint64_t arg) {
 		start = now2;
 	}
 
+	c->handler_calls++;
 	bucket_cleaner(c, (struct flow *)c->flows + c->sweep_index, FLOW_BUCKET_SIZE, (uint32_t)__dpa_thread_time());
 	c->sweep_index = (c->sweep_index + FLOW_BUCKET_SIZE) & FLOW_MASK;
 
@@ -337,7 +331,7 @@ __dpa_global__ void pkt_handler(uint64_t arg) {
 __dpa_rpc__ uint64_t collect_stats(uint64_t ctxs, uint64_t num_eus, uint64_t out) {
 	const uint64_t *ctx = (const uint64_t *)ctxs;
 	struct stats *s = (struct stats *)out;
-	uint64_t count = 0, cycles = 0, used = 0, collisions = 0, inferred = 0, malicious = 0, mal_dropped = 0, sq_errors = 0;
+	uint64_t count = 0, cycles = 0, used = 0, collisions = 0, inferred = 0, malicious = 0, mal_dropped = 0, sq_errors = 0, expired = 0, handler_calls = 0;
 
 	for (uint64_t eu = 0; eu < num_eus; eu++) {
 		struct pkt_ctx *c = (struct pkt_ctx *)ctx[eu];
@@ -350,6 +344,8 @@ __dpa_rpc__ uint64_t collect_stats(uint64_t ctxs, uint64_t num_eus, uint64_t out
 		malicious += c->malicious;
 		mal_dropped += c->mal_dropped;
 		sq_errors += c->sq_errors;
+		expired += c->expired;
+		handler_calls += c->handler_calls;
 	}
 	s->count = count;
 	s->cycles = cycles;
@@ -359,6 +355,9 @@ __dpa_rpc__ uint64_t collect_stats(uint64_t ctxs, uint64_t num_eus, uint64_t out
 	s->malicious = malicious;
 	s->mal_dropped = mal_dropped;
 	s->sq_errors = sq_errors;
+	s->expired = expired;
+	s->handler_calls = handler_calls;
+	s->dpa_time = __dpa_thread_time();
 	__dpa_thread_fence(__DPA_MEMORY, __DPA_W, __DPA_W);
 	return 0;
 }

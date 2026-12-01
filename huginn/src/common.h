@@ -35,6 +35,7 @@ typedef enum FlowState {
 	FLOW_STATE_NEW = 0,
 	FLOW_STATE_KNOWN = 1,
 	FLOW_STATE_SUSPICIOUS = 2,
+	FLOW_STATE_INFERRED = 3,
 } FlowState;
 
 struct pkt_ctx {
@@ -68,6 +69,8 @@ struct pkt_ctx {
 	uint64_t mal_acked;
 	uint64_t mal_dropped;
 	uint64_t sq_errors;
+	uint64_t expired;
+	uint64_t handler_calls;
 	uint64_t sq_rec_end[SQ_DEPTH];
 };
 
@@ -80,6 +83,9 @@ struct stats {
 	uint64_t malicious;
 	uint64_t mal_dropped;
 	uint64_t sq_errors;
+	uint64_t expired;
+	uint64_t handler_calls;
+	uint64_t dpa_time;
 };
 
 struct five_tuple {
