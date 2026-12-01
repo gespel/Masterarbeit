@@ -6,7 +6,6 @@ import argparse
 import ipaddress
 import time
 from torch.utils.data import DataLoader
-from flowextractor.tools.telegram import TelegramBot
 
 FEATURE_COLUMNS = ["Number of Packets", "Source Port", "Destination Port", "Average Packet Size", "Minimum Packet Size", "Maximum Packet Size", "Total Bytes", "IAT Min", "IAT Max", "IAT Mean", "RST", "PSH", "FIN", "URG"]
 LOG_SCALED_COLUMNS = ["Total Bytes", "IAT Min", "IAT Max", "IAT Mean"]
@@ -129,7 +128,7 @@ class AnomalyDetectionNet(torch.nn.Module):
         for p in self.parameters():
             p.clamp_(Q_MIN / Q_SCALE, Q_MAX / Q_SCALE)
 
-    def fit(self, training_data, epochs=200, learning_rate=0.001, batch_size=32, pos_weight=None, telegram_bot: TelegramBot = None):
+    def fit(self, training_data, epochs=200, learning_rate=0.001, batch_size=32, pos_weight=None):
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         print(f"Training on {device}.")
         self.to(device)
@@ -149,9 +148,6 @@ class AnomalyDetectionNet(torch.nn.Module):
                 self.clip_parameters()
                 total_loss += loss.item()
             tqdm.tqdm.write(f"Epoch {epoch+1}/{epochs} completed. average loss: {total_loss/len(dataloader)}")
-            if telegram_bot:
-                if (epoch + 1) % 50 == 0:
-                    telegram_bot.send_message(793377854, f"Epoch {epoch+1}/{epochs} completed. average loss: {total_loss/len(dataloader)}")
         self.to("cpu")
         self.eval()
         print("Training finished.")
@@ -179,7 +175,7 @@ class AttackDetectionNet(torch.nn.Module):
         for p in self.parameters():
             p.clamp_(Q_MIN / Q_SCALE, Q_MAX / Q_SCALE)
 
-    def fit(self, training_data, epochs=200, learning_rate=0.001, batch_size=32, pos_weight=None, telegram_bot: TelegramBot = None):
+    def fit(self, training_data, epochs=200, learning_rate=0.001, batch_size=32, pos_weight=None):
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         print(f"Training on {device}.")
         self.to(device)
@@ -203,9 +199,6 @@ class AttackDetectionNet(torch.nn.Module):
                 self.clip_parameters()
                 total_loss += loss.item()
             tqdm.tqdm.write(f"Epoch {epoch+1}/{epochs} completed. average loss: {total_loss/len(dataloader)}")
-            if telegram_bot:
-                if (epoch + 1) % 50 == 0:
-                    telegram_bot.send_message(793377854, f"Epoch {epoch+1}/{epochs} completed. average loss: {total_loss/len(dataloader)}")
         self.to("cpu")
         self.eval()
         print("Training finished.")
@@ -227,7 +220,7 @@ def dpa_inference(model, x):
     return a[:, 0]
 
 
-def print_metrics(name, y_true, y_pred, telegram_bot: TelegramBot = None):
+def print_metrics(name, y_true, y_pred):
     TP = int(((y_true == 1) & (y_pred == 1)).sum())
     FP = int(((y_true == 0) & (y_pred == 1)).sum())
     TN = int(((y_true == 0) & (y_pred == 0)).sum())
@@ -246,8 +239,6 @@ def print_metrics(name, y_true, y_pred, telegram_bot: TelegramBot = None):
         print("F1 Score: N/A (Cannot compute F1 score)")
     else:
         print(f"F1 Score: {2 * precision * recall / (precision + recall) * 100:.2f} %")
-        if telegram_bot:
-            telegram_bot.send_message(793377854, f"Metrics for {name}:\nTP: {TP}, FP: {FP}, TN: {TN}, FN: {FN}\nPrecision: {precision * 100:.2f} %, Recall: {recall * 100:.2f} %, F1 Score: {2 * precision * recall / (precision + recall) * 100:.2f} %")
 
 
 def resolve_pos_weight(value, y_train):
@@ -303,7 +294,7 @@ def main():
 
             m = AttackDetectionNet()
             print(m)
-            m.fit(list(zip(X_train, y_train)), batch_size=args.batch_size, epochs=args.epochs, pos_weight=pos_weight, telegram_bot=None)
+            m.fit(list(zip(X_train, y_train)), batch_size=args.batch_size, epochs=args.epochs, pos_weight=pos_weight)
 
             if not args.dry_run:
                 torch.save(m, f"ssh_detection_model_{time.strftime('%Y%m%d-%H%M%S')}.pt")
@@ -318,7 +309,7 @@ def main():
             if mismatches:
                 print(f"WARNING: fake-quant forward pass and DPA integer reference disagree on {mismatches} of {len(y_pred)} test flows.")
 
-            print_metrics("All flows (DPA integer inference)", y_true, y_pred, telegram_bot=None)
+            print_metrics("All flows (DPA integer inference)", y_true, y_pred)
             #print_metrics("SSH flows only", y_true[ssh_test], y_pred[ssh_test], telegram_bot=tb)
             #print_metrics("Baseline: port 22 => malicious", y_true, ssh_test.int(), telegram_bot=tb)
 
@@ -343,7 +334,7 @@ def main():
 
         m = AnomalyDetectionNet()
         print(m)
-        m.fit(list(zip(X_train, y_train)), batch_size=args.batch_size, epochs=args.epochs, pos_weight=None, telegram_bot=None)
+        m.fit(list(zip(X_train, y_train)), batch_size=args.batch_size, epochs=args.epochs, pos_weight=None)
 
         evil_data = training_data[(training_data["Label"].str.contains("malicious"))]
         x_evil = torch.tensor(evil_data.drop(["Label", "Attack Type"], axis=1).to_numpy(), dtype=torch.float64)
