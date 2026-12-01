@@ -213,15 +213,7 @@ static void setup_malicious(struct rdma_env *env, struct flexio_event_handler *e
 static void handle_malicious(const struct malicious_flow_record *r) {
 	const struct flow *f = &r->f;
 
-	/*fprintf(stdout,
-		"MAL eu=%u score=%d %u.%u.%u.%u:%u <-> %u.%u.%u.%u:%u proto=%u pkts=%u bytes=%u "
-		"len=[%u,%u] iat=[%u,%u,%u] rst=%u psh=%u fin=%u urg=%u\n",
-		r->eu, r->score,
-		f->t.src_ip >> 24, (f->t.src_ip >> 16) & 0xff, (f->t.src_ip >> 8) & 0xff, f->t.src_ip & 0xff, f->t.src_port,
-		f->t.dst_ip >> 24, (f->t.dst_ip >> 16) & 0xff, (f->t.dst_ip >> 8) & 0xff, f->t.dst_ip & 0xff, f->t.dst_port,
-		f->t.proto, f->total_pkts, f->total_bytes, f->pkt_min, f->pkt_max,
-		f->iat_min, f->iat_max, f->total_pkts > 1 ? f->iat_sum / (f->total_pkts - 1) : 0,
-		f->rst_count, f->psh_count, f->fin_count, f->urg_count);*/
+	//fprintf(stdout, "MAL eu=%u score=%d pkts=%u bytes=%u len=[%u,%u] iat=[%u,%u,%u] rst=%u psh=%u fin=%u urg=%u\n", r->eu, r->score, f->total_pkts, f->total_bytes, f->pkt_min, f->pkt_max, f->iat_min, f->iat_max, f->total_pkts > 1 ? f->iat_sum / (f->total_pkts - 1) : 0, f->rst_count, f->psh_count, f->fin_count, f->urg_count);
 }
 
 static void *mal_consumer(void *arg) {

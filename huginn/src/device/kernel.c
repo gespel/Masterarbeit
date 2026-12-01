@@ -9,7 +9,7 @@
 
 #define NN_FEATURES 14
 #define NN_THRESHOLD (1 << (NN_SHIFT - 1))
-#define INSTANT_FLOW_FREE 1
+#define INSTANT_FLOW_FREE 0
 
 static inline uint16_t read_u16(const uint8_t *p) {
 	uint16_t v;
@@ -311,7 +311,7 @@ __dpa_global__ void pkt_handler(uint64_t arg) {
 			f->urg_count += t.urg;
 			f->packets_since_last_inference += 1;
 
-			if (f->state != FLOW_STATE_SUSPICIOUS && f->packets_since_last_inference >= NUM_PCKGS_BEFORE_CLASSIFICATION) {
+			if (/*f->state != FLOW_STATE_SUSPICIOUS && */f->packets_since_last_inference >= NUM_PCKGS_BEFORE_CLASSIFICATION) {
 				infer_flow(c, f);
 				f->packets_since_last_inference = 0;
 			}
