@@ -156,13 +156,21 @@ class AttackDetectionNet(torch.nn.Module):
     def __init__(self, input_vector_size=14):
         super().__init__()
         self.layers = torch.nn.Sequential(
-            QLinear(input_vector_size, 16),
+            QLinear(input_vector_size, 64),
             QReLU(),
-            QLinear(16, 16),
+            QLinear(64, 128),
+            QReLU(),
+            QLinear(128, 64),
+            QReLU(),
+            QLinear(64, 32),
+            QReLU(),
+            QLinear(32, 16),
             QReLU(),
             QLinear(16, 8),
             QReLU(),
-            QLinear(8, 1)
+            QLinear(8, 4),
+            QReLU(),
+            QLinear(4, 1)
         )
         self.double()
         self.clip_parameters()
