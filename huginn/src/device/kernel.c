@@ -6,6 +6,7 @@
 #include <stddef.h>
 #include "../common.h"
 #include "../model.h"
+#include "../forestmodel.h"
 
 #define NN_FEATURES 14
 #define NN_THRESHOLD (1 << (NN_SHIFT - 1))
@@ -139,8 +140,9 @@ int infer_flow(struct pkt_ctx *c, struct flow *f) {
 	int16_t in[NN_FEATURES], out[NN_H4];
 
 	extract_features(f, in);
-	neural_network(in, out);
-	int malicious = out[0] > NN_THRESHOLD;
+	/*neural_network(in, out);
+	int malicious = out[0] > NN_THRESHOLD;*/
+	int malicious = random_forest(in);
 	c->inferred++;
 	c->malicious += malicious;
 	if (malicious) {
