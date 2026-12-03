@@ -77,6 +77,19 @@ class ModelCompiler:
         out += "}\n"
         return out
 
+    def compile_random_forest(self, model_json: dict) -> str:
+        out = ""
+
+        estimators = model_json["model_def"]["estimators"]
+
+        def handle_node(node, depth):
+            pass
+
+        for estimator in estimators:
+            print(estimator["depth"])
+
+        return out
+
 def main():
     import argparse
 
@@ -89,7 +102,11 @@ def main():
     with open(args.model_path, "r") as f:
         model_json = json.load(f)
         model_compiler = ModelCompiler()
-        c_code = model_compiler.compile_mlp(model_json)
-        #print(c_code)
-        with open(args.output_path, "w") as g:
-            g.write(c_code)
+
+        if model_json["type"] == "torch_neural_network":
+            c_code = model_compiler.compile_mlp(model_json)
+        elif model_json["type"] == "scikit_random_forest":
+            c_code = model_compiler.compile_random_forest(model_json)
+        print(c_code)
+        #with open(args.output_path, "w") as g:
+        #    g.write(c_code)
