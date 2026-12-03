@@ -82,11 +82,31 @@ class ModelCompiler:
 
         estimators = model_json["model_def"]["estimators"]
 
-        def handle_node(node, depth):
-            pass
+        def handle_tree(tree, node_number, depth):
+            depth_prefix = "    " * depth
+            temp_out = ""
+            temp_out += f"{depth_prefix}if (input[{tree["feature"][node_number]}] <= {tree["threshold"][node_number]}) {{\n"
+            if tree["children_left"][node_number] != -1:
+                temp_out += handle_tree(tree, tree["children_left"][node_number], depth + 1)
+            else:
+                temp_out += f"{depth_prefix+"    "}return {tree["value"][node_number][0]};\n"
+                temp_out += f"{depth_prefix}}}\n"
+                return temp_out
 
+            if tree["children_right"][node_number] != -1:
+                temp_out += handle_tree(tree, tree["children_right"][node_number], depth + 1)
+            else:
+                temp_out += f"{depth_prefix+"    "}return {tree["value"][node_number][0]};\n"
+                temp_out += f"{depth_prefix}}}\n"
+                return temp_out
+
+            temp_out += f"{depth_prefix+"    "}return {tree["value"][node_number][1]};\n{depth_prefix}}}\n"
+
+            return temp_out
+        
         for estimator in estimators:
-            print(estimator["depth"])
+            tree = estimator["tree"]
+            out += handle_tree(tree, 0, 0)
 
         return out
 
