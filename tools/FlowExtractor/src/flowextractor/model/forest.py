@@ -1,5 +1,7 @@
 from sklearn.ensemble import RandomForestClassifier
 import argparse
+import pickle
+import time
 
 def train_test_split(X, y, test_size=0.2, random_state=42):
     from sklearn.model_selection import train_test_split as tts
@@ -39,13 +41,16 @@ def main():
         f1_score = 2 * (precision * recall) / (precision + recall) if (precision + recall) > 0 else 0
         print(f"Precision: {precision*100:.2f}, Recall: {recall*100:.2f}, F1 Score: {f1_score*100:.2f}")
 
-        for est in rf.estimators_:
-            print(f"Tree depth: {est.get_depth()}, Number of leaves: {est.get_n_leaves()}")
-            t = est.tree_
-            print(f"{t.feature.tolist()} {t.threshold.tolist()}")
+        with open(f"ssh_detection_forest_{time.strftime('%Y%m%d-%H%M%S')}.pickle", "wb") as f:
+            pickle.dump(rf, f)
 
-            for node_index in range(t.node_count):
-                print(f"Node {node_index}: Feature {t.feature[node_index]}, Threshold {t.threshold[node_index]}, Left {t.children_left[node_index]}, Right {t.children_right[node_index]}")
+        #for est in rf.estimators_:
+        #    print(f"Tree depth: {est.get_depth()}, Number of leaves: {est.get_n_leaves()}")
+        #    t = est.tree_
+        #    print(f"{t.feature.tolist()} {t.threshold.tolist()}")
+
+        #    for node_index in range(t.node_count):
+        #        print(f"Node {node_index}: Feature {t.feature[node_index]}, Threshold {t.threshold[node_index]}, Left {t.children_left[node_index]}, Right {t.children_right[node_index]}")
 
         #for test_sample, label in zip(X_test.values, y_test.values):
         #    prediction = rf.predict([test_sample])[0]
