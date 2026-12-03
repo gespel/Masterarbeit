@@ -5,6 +5,7 @@ import uuid
 import math
 import namer
 from sklearn.ensemble import RandomForestClassifier
+import pickle
 
 FRAC_BITS = 15
 Q_SCALE = 1 << FRAC_BITS
@@ -144,11 +145,15 @@ def main():
     import argparse
     
     arg = argparse.ArgumentParser()
-    arg.add_argument("model_path", type=str)
+    arg.add_argument("model_path", type=str, help="Needed path to model to be serialized")
 
     args = arg.parse_args()
 
-    model = torch.load(args.model_path, weights_only=False)
+    if args.model_path.endswith(".pt"):
+        model = torch.load(args.model_path, weights_only=False)
+    elif args.model_path.endswith(".pickle"):
+        with open(args.model_path, "rb") as f:
+            model = pickle.load(f)
 
     ms = ModelSerializer()
     ms.serialize(model)
