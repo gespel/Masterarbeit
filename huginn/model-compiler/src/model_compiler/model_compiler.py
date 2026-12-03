@@ -78,7 +78,7 @@ class ModelCompiler:
         return out
 
     def compile_random_forest(self, model_json: dict) -> str:
-        out = ""
+        out = "#include <stdint.h>\n\n"
 
         estimators = model_json["model_def"]["estimators"]
 
@@ -107,10 +107,34 @@ class ModelCompiler:
                 temp_out += f"{depth_prefix}return {tree["value"][node_number][1]};\n"
 
             return temp_out                
-        
-        for estimator in estimators:
-            tree = estimator["tree"]
-            out += handle_tree(tree, 0, 0)
+        out += f"#define INPUT_FEATURE_SIZE {model_json["model_def"]["n_features"]}\n\n"
+
+        for i, estimator in enumerate(estimators):
+            tree = estimator["tree"]    
+            out += f"int random_tree{i}(int32_t *input) {{\n"
+            tree_logic = handle_tree(tree, 0, 1)
+            out += tree_logic
+            out += "}"
+
+        out += f"\n\nint random_forest(int32_t *input) {{\n"
+        out += f"    int mal = 0;\n"
+        out += f"    int ben = 0;\n"
+        for i in range(0, model_json["model_def"]["n_estimators"]):
+            out += f"\n    if (random_tree{i}(input)) {{\n"
+            out += f"        mal++;\n"
+            out += f"    }} else {{\n"
+            out += f"        ben++;\n"
+            out += f"    }}\n\n"
+        out += f"    if (mal > ben) {{\n"
+        out += f"        return 1;\n"
+        out += f"    }}\n"
+        out += f"    else if (ben > mal) {{\n"
+        out += f"        return 0;\n"
+        out += f"    }}\n"
+        out += f"    else {{\n"
+        out += f"        return 1;\n"
+        out += f"    }}\n"
+        out += f"}}"
 
         return out
 
