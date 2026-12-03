@@ -85,24 +85,28 @@ class ModelCompiler:
         def handle_tree(tree, node_number, depth):
             depth_prefix = "    " * depth
             temp_out = ""
-            temp_out += f"{depth_prefix}if (input[{tree["feature"][node_number]}] <= {tree["threshold"][node_number]}) {{\n"
-            if tree["children_left"][node_number] != -1:
-                temp_out += handle_tree(tree, tree["children_left"][node_number], depth + 1)
-            else:
-                temp_out += f"{depth_prefix+"    "}return {tree["value"][node_number][0]};\n"
+            if tree["feature"][node_number] != -2:
+                temp_out += f"{depth_prefix}if (input[{tree["feature"][node_number]}] <= {tree["threshold"][node_number]}) {{\n"
+                if tree["children_left"][node_number] != -1:
+                    temp_out += handle_tree(tree, tree["children_left"][node_number], depth + 1)
+                else:
+                    temp_out += f"{depth_prefix+"    "}return {tree["value"][node_number][0]};\n"
+                    temp_out += f"{depth_prefix}}}\n"
+                    return temp_out
+                temp_out += f"{depth_prefix}}} else {{\n"
+                if tree["children_right"][node_number] != -1:
+                    temp_out += handle_tree(tree, tree["children_right"][node_number], depth + 1)
+                else:
+                    temp_out += f"{depth_prefix+"    "}return {tree["value"][node_number][0]};\n"
+                    temp_out += f"{depth_prefix}}}\n"
+                    return temp_out
+
                 temp_out += f"{depth_prefix}}}\n"
-                return temp_out
 
-            if tree["children_right"][node_number] != -1:
-                temp_out += handle_tree(tree, tree["children_right"][node_number], depth + 1)
             else:
-                temp_out += f"{depth_prefix+"    "}return {tree["value"][node_number][0]};\n"
-                temp_out += f"{depth_prefix}}}\n"
-                return temp_out
+                temp_out += f"{depth_prefix}return {tree["value"][node_number][1]};\n"
 
-            temp_out += f"{depth_prefix+"    "}return {tree["value"][node_number][1]};\n{depth_prefix}}}\n"
-
-            return temp_out
+            return temp_out                
         
         for estimator in estimators:
             tree = estimator["tree"]
