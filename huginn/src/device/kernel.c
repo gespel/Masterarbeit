@@ -136,18 +136,42 @@ static void extract_features(const struct flow *f, int16_t in[NN_FEATURES]) {
 	in[13] = f_lin(f->urg_count, 8);
 }
 
-int infer_flow(struct pkt_ctx *c, struct flow *f) {
-	int16_t in[NN_FEATURES], out[NN_H4];
+static inline int32_t f_raw(uint32_t v) {
+	return v > INT32_MAX ? INT32_MAX : (int32_t)v;
+}
 
-	extract_features(f, in);
+static void extract_features_rf(const struct flow *f, int32_t in[INPUT_FEATURE_SIZE]) {
+	uint32_t n = f->total_pkts;
+
+	in[0]  = f_raw(n);
+	in[1]  = f->t.src_port;
+	in[2]  = f->t.dst_port;
+	in[3]  = f_raw(f->total_bytes / n);
+	in[4]  = f->pkt_min;
+	in[5]  = f->pkt_max;
+	in[6]  = f_raw(f->total_bytes);
+	in[7]  = f_raw(f->iat_min);
+	in[8]  = f_raw(f->iat_max);
+	in[9]  = f_raw(n > 1 ? f->iat_sum / (n - 1) : 0);
+	in[10] = f_raw(f->rst_count);
+	in[11] = f_raw(f->psh_count);
+	in[12] = f_raw(f->fin_count);
+	in[13] = f_raw(f->urg_count);
+}
+
+int infer_flow(struct pkt_ctx *c, struct flow *f) {
+	//int16_t in[NN_FEATURES], out[NN_H4];
+	//extract_features(f, in);
+	int32_t in[NN_FEATURES];
+	extract_features_rf(f, in);
 	/*neural_network(in, out);
 	int malicious = out[0] > NN_THRESHOLD;*/
 	int malicious = random_forest(in);
 	c->inferred++;
 	c->malicious += malicious;
 	if (malicious) {
-		mal_report(c, f, out[0]);
-
+		//mal_report(c, f, out[0]);
+		mal_report(c, f, 1);
 		if (INSTANT_FLOW_FREE) {
 			flow_free(c, f);
 		}
