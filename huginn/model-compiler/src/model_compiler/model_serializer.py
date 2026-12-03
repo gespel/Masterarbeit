@@ -51,7 +51,11 @@ class ModelSerializer:
             tree_def["children_left"] = decision_tree.children_left.tolist()
             tree_def["children_right"] = decision_tree.children_right.tolist()
             tree_def["feature"] = decision_tree.feature.tolist()
-            tree_def["threshold"] = [math.floor(threshold) for threshold in decision_tree.threshold.tolist()]
+            iat = {i for i, n in enumerate(model.feature_names_in_) if n.startswith("IAT")}
+            tree_def["threshold"] = [
+                math.floor(t * 1_000_000) if f in iat else math.floor(t)
+                for f, t in zip(decision_tree.feature.tolist(), decision_tree.threshold.tolist())
+            ]
             tree_def["value"] = [[1 if v > 0.5 else 0 for v in value[0]] for value in decision_tree.value.tolist()]
 
             model_def["estimators"].append(estimator_def)

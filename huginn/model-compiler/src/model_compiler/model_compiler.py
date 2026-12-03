@@ -156,5 +156,5 @@ def main():
         elif model_json["type"] == "scikit_random_forest":
             c_code = model_compiler.compile_random_forest(model_json)
         print(c_code)
-        #with open(args.output_path, "w") as g:
-        #    g.write(c_code)
+        with open(args.output_path, "w") as g:
+            g.write(c_code)
