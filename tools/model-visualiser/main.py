@@ -48,7 +48,7 @@ def main():
         edge_colors = [G.edges[e]["color"] for e in G.edges]
         nx.draw(G, pos, node_size=50, width=0.2, edge_color=edge_colors)
         plt.savefig("model.pdf")
-        plt.show()
+        #plt.show()
 
 if __name__ == "__main__":
     main()
