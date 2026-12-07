@@ -1,3 +1,4 @@
+#pragma once
 #include <stdint.h>
 
 #define NN_SHIFT 15

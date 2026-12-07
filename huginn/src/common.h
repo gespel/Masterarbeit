@@ -3,6 +3,7 @@
 #define COMMON_H
 
 #include <stdint.h>
+#include "model.h"
 
 #define LOG_Q_DEPTH    7
 #define Q_MASK         ((1u << LOG_Q_DEPTH) - 1)
@@ -30,6 +31,11 @@
 #define SQ_DEPTH       (1u << LOG_SQ_DEPTH)
 #define SQ_MASK        (SQ_DEPTH - 1)
 #define SIG_EVERY      16
+
+#define NN_FEATURES 14
+#define NN_THRESHOLD (1 << (NN_SHIFT - 1))
+
+#define INPUT_FEATURE_SIZE 14
 
 typedef enum FlowState {
 	FLOW_STATE_NEW = 0,
@@ -128,6 +134,61 @@ struct malicious_flow_record {
 	uint32_t seq;
 };
 
+static inline int32_t f_raw(uint32_t v) {
+	return v > INT32_MAX ? INT32_MAX : (int32_t)v;
+}
+
+static inline int16_t f_lin(uint32_t v, unsigned shift) {
+	return v > ((uint32_t)INT16_MAX >> shift) ? INT16_MAX : (int16_t)(v << shift);
+}
+
+static inline int16_t f_log2(uint32_t v) {
+	if (v <= 1) {
+		return 0;
+	}
+	unsigned lz = __builtin_clz(v);
+	uint32_t frac = (v << (lz + 1)) >> 22;
+	return (int16_t)(((31 - lz) << 10) | frac);
+}
+
+static void extract_features_rf(const struct flow *f, int32_t in[INPUT_FEATURE_SIZE]) {
+	uint32_t n = f->total_pkts;
+
+	in[0]  = f_raw(n);
+	in[1]  = f->t.src_port;
+	in[2]  = f->t.dst_port;
+	in[3]  = f_raw(f->total_bytes / n);
+	in[4]  = f->pkt_min;
+	in[5]  = f->pkt_max;
+	in[6]  = f_raw(f->total_bytes);
+	in[7]  = f_raw(f->iat_min);
+	in[8]  = f_raw(f->iat_max);
+	in[9]  = f_raw(n > 1 ? f->iat_sum / (n - 1) : 0);
+	in[10] = f_raw(f->rst_count);
+	in[11] = f_raw(f->psh_count);
+	in[12] = f_raw(f->fin_count);
+	in[13] = f_raw(f->urg_count);
+}
+
+static void extract_features(const struct flow *f, int16_t in[NN_FEATURES]) {
+	uint32_t n = f->total_pkts;
+	uint32_t iat_mean = n > 1 ? f->iat_sum / (n - 1) : 0;
+
+	in[0] = f_lin(n, 8);                   
+	in[1] = f_lin(f->t.src_port >> 1, 0);   
+	in[2] = f_lin(f->t.dst_port >> 1, 0);   
+	in[3] = f_lin(f->total_bytes / n, 4);   
+	in[4] = f_lin(f->pkt_min, 4);           
+	in[5] = f_lin(f->pkt_max, 4);           
+	in[6] = f_log2(f->total_bytes);        
+	in[7] = f_log2(f->iat_min);             
+	in[8] = f_log2(f->iat_max);             
+	in[9] = f_log2(iat_mean);               
+	in[10] = f_lin(f->rst_count, 8);          
+	in[11] = f_lin(f->psh_count, 8);          
+	in[12] = f_lin(f->fin_count, 8);       
+	in[13] = f_lin(f->urg_count, 8);
+}
 
 // Bob Jenkins' lookup3 final mix as used by jhash_3words() in the Linux kernel.
 static inline uint32_t rol32(uint32_t w, unsigned s)

@@ -13,6 +13,7 @@
 #include <libflexio/flexio.h>
 #include "common.h"
 #include "logo.h"
+#include "big_model.h"
 
 #define DOCA_TRY(x) do { if (x) { fprintf(stderr, "%s failed\n", #x); exit(1); } } while (0)
 
@@ -58,6 +59,10 @@ struct rdma_env {
 	uint8_t mac[6];
 	struct malicious_flow_record *rings;
 	struct ibv_mr *mr;
+};
+
+struct big_model_ctx {
+	uint64_t number_highly_malicious;
 };
 
 static uint64_t mal_received, mal_lost;
@@ -210,16 +215,29 @@ static void setup_malicious(struct rdma_env *env, struct flexio_event_handler *e
 	ctx->eu = eu;
 }
 
-static void handle_malicious(const struct malicious_flow_record *r) {
+static void handle_malicious(const struct malicious_flow_record *r, struct big_model_ctx *ctx) {
 	const struct flow *f = &r->f;
 
+	int16_t in[NN_FEATURES], out[NN_H4];
+	extract_features(f, in);
+
+	big_neural_network(in, out);
+	int malicious = out[0] > NN_THRESHOLD;
+	
+	if (malicious) {
+		//printf("BIG MODEL AGREED ON MALICIOUS! Score: %d\n", out[0]);
+		ctx->number_highly_malicious++;
+	}
+	
 	//fprintf(stdout, "MAL eu=%u score=%d pkts=%u bytes=%u len=[%u,%u] iat=[%u,%u,%u] rst=%u psh=%u fin=%u urg=%u\n", r->eu, r->score, f->total_pkts, f->total_bytes, f->pkt_min, f->pkt_max, f->iat_min, f->iat_max, f->total_pkts > 1 ? f->iat_sum / (f->total_pkts - 1) : 0, f->rst_count, f->psh_count, f->fin_count, f->urg_count);
 }
 
 static void *mal_consumer(void *arg) {
 	struct rdma_env *env = arg;
 	static uint64_t ci[NUM_EUS];
+	struct big_model_ctx ctx = { .number_highly_malicious = 0 };
 
+	int counter = 0;
 	while(1) {
 		for (uint32_t eu = 0; eu < NUM_EUS; eu++) {
 			struct malicious_flow_record *ring = env->rings + (size_t)eu * MAL_RING_SIZE;
@@ -235,10 +253,13 @@ static void *mal_consumer(void *arg) {
 					__atomic_fetch_add(&mal_lost, seq - expected, __ATOMIC_RELAXED);
 					ci[eu] += seq - expected;
 				}
-				handle_malicious(r);
+				handle_malicious(r, &ctx);
 				ci[eu]++;
 				__atomic_fetch_add(&mal_received, 1, __ATOMIC_RELAXED);
 			}
+		}
+		if (++counter % 1000000 == 0) {
+			fprintf(stdout, "MAL received=%lu lost=%lu highly_malicious=%lu\n", mal_received, mal_lost, ctx.number_highly_malicious);
 		}
 	}
 	return NULL;
