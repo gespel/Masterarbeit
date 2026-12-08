@@ -14,31 +14,48 @@
 #define NN_H9 4
 #define NN_H10 1
 
+/*
+ * Vollverbundene Schicht (Dense Layer) mit ARM-NEON-SIMD.
+ *   in   : Eingabevektor (cols Elemente, int16)
+ *   w    : Gewichtsmatrix, row-major (rows x cols, Q15-Festkomma)
+ *   b    : Bias-Vektor (rows Elemente)
+ *   out  : Ausgabevektor (rows Elemente)
+ *   relu : 1 = ReLU anwenden, 0 = linear (letzte Schicht)
+ * Liefert bitgenau dasselbe Ergebnis wie layer() aus big_model.h.
+ */
 static void neon_layer(const int16_t *in, const int16_t *w, const int16_t *b, int16_t *out, int rows, int cols, int relu) {
-    for (int r = 0; r < rows; r++) {
-        const int16_t *wr = w + r * cols;
-        int64x2_t acc0 = vdupq_n_s64(0);
-        int64x2_t acc1 = vdupq_n_s64(0);
-        int c = 0;
-        for (; c + 8 <= cols; c += 8) {
-            int16x8_t wv = vld1q_s16(wr + c);
-            int16x8_t iv = vld1q_s16(in + c);
+    for (int r = 0; r < rows; r++) {                    // ein Durchlauf pro Ausgabeneuron
+        const int16_t *wr = w + r * cols;               // Zeiger auf Gewichtszeile r
+        int64x2_t acc0 = vdupq_n_s64(0);                // Akkumulator 1: 2 x int64, mit 0 initialisiert
+        int64x2_t acc1 = vdupq_n_s64(0);                // Akkumulator 2: unabhaengige Kette -> mehr Parallelitaet in der Pipeline
+        int c = 0;                                      // Spaltenindex (bleibt nach der Schleife fuer den Rest erhalten)
+        for (; c + 8 <= cols; c += 8) {                 // 8 Spalten pro Iteration (128-Bit-Register = 8 x int16)
+            int16x8_t wv = vld1q_s16(wr + c);           // 8 Gewichte laden (kein Alignment noetig)
+            int16x8_t iv = vld1q_s16(in + c);           // 8 Eingabewerte laden
             /* 16x16 -> 32 bit products, then pairwise widen into 64 bit (no overflow, exact like scalar) */
+            // Lanes 0-3: vget_low_s16 holt die unteren 4 Elemente,
+            // vmull_s16 multipliziert verbreiternd int16*int16 -> 4 x int32 (SMULL),
+            // vpadalq_s32 addiert benachbarte Paare verbreitert auf int64 und akkumuliert (SADALP):
+            //   acc0 = [acc0[0] + p0 + p1, acc0[1] + p2 + p3]
             acc0 = vpadalq_s32(acc0, vmull_s16(vget_low_s16(wv), vget_low_s16(iv)));
+            // Lanes 4-7: vmull_high_s16 multipliziert direkt die oberen 4 Elemente (SMULL2),
+            // danach dieselbe paarweise 64-Bit-Akkumulation in acc1
             acc1 = vpadalq_s32(acc1, vmull_high_s16(wv, iv));
         }
+        // beide Akkumulatoren elementweise addieren (vaddq_s64),
+        // dann horizontale Summe ueber die 2 Lanes (vaddvq_s64) -> skalarer int64
         int64_t acc = vaddvq_s64(vaddq_s64(acc0, acc1));
-        for (; c < cols; c++)
-            acc += (int32_t)wr[c] * (int32_t)in[c];
-        acc >>= NN_SHIFT;
-        acc += b[r];
-        if (relu && acc < 0)
+        for (; c < cols; c++)                           // Rest-Schleife: Spalten, die nicht in einen 8er-Block passen
+            acc += (int32_t)wr[c] * (int32_t)in[c];     // skalares Multiply-Accumulate (z. B. 6 Spalten in Schicht 1)
+        acc >>= NN_SHIFT;                               // Q15-Skalierung rueckgaengig machen (arithmetischer Shift um 15)
+        acc += b[r];                                    // Bias addieren
+        if (relu && acc < 0)                            // ReLU: negative Werte auf 0 setzen
             acc = 0;
-        if (acc > INT16_MAX)
+        if (acc > INT16_MAX)                            // Saettigung nach oben
             acc = INT16_MAX;
-        if (acc < INT16_MIN)
+        if (acc < INT16_MIN)                            // Saettigung nach unten
             acc = INT16_MIN;
-        out[r] = (int16_t)acc;
+        out[r] = (int16_t)acc;                          // Ergebnis als int16 speichern
     }
 }
 
@@ -65,6 +82,7 @@ static void neon_neural_network(int16_t *input, int16_t *output) {
     static const int16_t b9[NN_H9] = {-143, 6072, 1154, 82};
     static const int16_t b10[NN_H10] = {32767};
 
+    // Zwischenpuffer fuer die Aktivierungen der versteckten Schichten (auf dem Stack)
     int16_t v1[NN_H1];
     int16_t v2[NN_H2];
     int16_t v3[NN_H3];
@@ -75,15 +93,15 @@ static void neon_neural_network(int16_t *input, int16_t *output) {
     int16_t v8[NN_H8];
     int16_t v9[NN_H9];
 
-    neon_layer(input, w1, b1, v1, NN_H1, NN_H0, 1);
-    neon_layer(v1, w2, b2, v2, NN_H2, NN_H1, 1);
-    neon_layer(v2, w3, b3, v3, NN_H3, NN_H2, 1);
-    neon_layer(v3, w4, b4, v4, NN_H4, NN_H3, 1);
-    neon_layer(v4, w5, b5, v5, NN_H5, NN_H4, 1);
-    neon_layer(v5, w6, b6, v6, NN_H6, NN_H5, 1);
-    neon_layer(v6, w7, b7, v7, NN_H7, NN_H6, 1);
-    neon_layer(v7, w8, b8, v8, NN_H8, NN_H7, 1);
-    neon_layer(v8, w9, b9, v9, NN_H9, NN_H8, 1);
-    neon_layer(v9, w10, b10, output, NN_H10, NN_H9, 0);
+    neon_layer(input, w1, b1, v1, NN_H1, NN_H0, 1);      // 14  -> 64,  ReLU (1 NEON-Block + 6 skalare Spalten)
+    neon_layer(v1, w2, b2, v2, NN_H2, NN_H1, 1);         // 64  -> 128, ReLU
+    neon_layer(v2, w3, b3, v3, NN_H3, NN_H2, 1);         // 128 -> 256, ReLU
+    neon_layer(v3, w4, b4, v4, NN_H4, NN_H3, 1);         // 256 -> 128, ReLU (wie Schicht 3: 32768 MACs, am rechenintensivsten)
+    neon_layer(v4, w5, b5, v5, NN_H5, NN_H4, 1);         // 128 -> 64,  ReLU
+    neon_layer(v5, w6, b6, v6, NN_H6, NN_H5, 1);         // 64  -> 32,  ReLU
+    neon_layer(v6, w7, b7, v7, NN_H7, NN_H6, 1);         // 32  -> 16,  ReLU
+    neon_layer(v7, w8, b8, v8, NN_H8, NN_H7, 1);         // 16  -> 8,   ReLU
+    neon_layer(v8, w9, b9, v9, NN_H9, NN_H8, 1);         // 8   -> 4,   ReLU (genau 1 NEON-Block)
+    neon_layer(v9, w10, b10, output, NN_H10, NN_H9, 0);  // 4   -> 1,   linear (rein skalar, da cols < 8)
 
 }
