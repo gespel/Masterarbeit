@@ -61,7 +61,7 @@ int main() {
     srand((unsigned int)time(NULL));
     printf("variant,run_number,input_number,runtime_ms\n");
 
-    for (int input_size = 2; input_size < 32768; input_size = input_size * 2) {
+    for (int input_size = 2; input_size < 32768*4; input_size = input_size * 2) {
         measure(input_size, 30);
     }
 	
