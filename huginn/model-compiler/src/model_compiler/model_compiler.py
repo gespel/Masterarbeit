@@ -46,6 +46,8 @@ class ModelCompiler:
             weight_defs += f"    static const int16_t w{i+1}[{self.model_function_prefix}NN_H{i} * {self.model_function_prefix}NN_H{i+1}] = {{"
             for j in range(len(layer_weights)):
                 weight_defs += f"{layer_weights[j]}, "
+                if j % 16 == 15:
+                    weight_defs += "\n        "
             weight_defs = weight_defs[:-2]
             weight_defs += "};\n"
 
