@@ -26,6 +26,7 @@ class ModelCompiler:
     }}
 }}
 """
+        self.neon_layer_function = f""""""
 
     def compile_mlp(self, model_json: dict) -> str:
         out = ""
