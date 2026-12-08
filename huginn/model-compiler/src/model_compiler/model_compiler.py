@@ -7,8 +7,9 @@ Q_MIN, Q_MAX = -(1 << 15), (1 << 15) - 1
 
 
 class ModelCompiler:
-    def __init__(self, model_function_prefix: str) -> None:
+    def __init__(self, model_function_prefix: str, neon_enabled: bool = False) -> None:
         self.model_function_prefix = model_function_prefix
+        self.neon_enabled = neon_enabled
         self.layer_function = f"""static void {self.model_function_prefix}layer(const int16_t *in, const int16_t *w, const int16_t *b, int16_t *out, int rows, int cols, int relu) {{
     for (int r = 0; r < rows; r++) {{
         int64_t acc = 0;
@@ -26,11 +27,37 @@ class ModelCompiler:
     }}
 }}
 """
-        self.neon_layer_function = f""""""
+        self.neon_layer_function = f"""static void {self.model_function_prefix}layer(const int16_t *in, const int16_t *w, const int16_t *b, int16_t *out, int rows, int cols, int relu) {{
+    for (int r = 0; r < rows; r++) {{
+        const int16_t *wr = w + r * cols;
+        int64x2_t vacc = vdupq_n_s64(0);
+        int c = 0;
+        for (int i = 0; c + 8 <= cols; c += 8) {{
+            int16x8_t wv = vld1q_s16(wr + c);
+            int16x8_t iv = vld1q_s16(in + c);
+            vacc = vpadalq_s32(vacc, vmull_s16(vget_low_s16(wv), vget_low_s16(iv)));
+            vacc = vpadalq_s32(vacc, vmull_high_s16(wv, iv));
+        }}
+        int64_t acc = vaddvq_s64(vacc);
+        for (int i = 0; c < cols; c++) {{
+            acc += (int32_t)wr[c] * (int32_t)in[c];
+        }}
+        acc >>= {self.model_function_prefix}NN_SHIFT;
+        acc += b[r];
+        if (relu && acc < 0)
+            acc = 0;
+        if (acc > INT16_MAX)
+            acc = INT16_MAX;
+        if (acc < INT16_MIN)
+            acc = INT16_MIN;
+        out[r] = (int16_t)acc;
+    }}
+}}
+"""
 
     def compile_mlp(self, model_json: dict) -> str:
         out = ""
-        defines = f"#include <stdint.h>\n\n#define {self.model_function_prefix}NN_SHIFT {FRAC_BITS}\n"
+        defines = f"#include <stdint.h>{"\n#include <arm_neon.h>" if self.neon_enabled else ""}\n\n#define {self.model_function_prefix}NN_SHIFT {FRAC_BITS}\n"
         weight_defs = ""
         bias_defs = ""
         values_defs = ""
@@ -65,7 +92,7 @@ class ModelCompiler:
         defines += f"#define {self.model_function_prefix}NN_H{i} {model_json["model_def"]["layers"][-1][1]}\n"
         
         out += f"{defines}\n"
-        out += f"{self.layer_function}\n"
+        out += f"{self.neon_layer_function if self.neon_enabled else self.layer_function}\n"
         out += f"static void {self.model_function_prefix}neural_network(const int16_t *input, int16_t *output) {{\n"
         out += f"{weight_defs}\n{bias_defs}\n{values_defs}\n"
 
