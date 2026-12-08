@@ -1,1 +1,1 @@
-/usr/bin/cc -rdynamic CMakeFiles/neon.dir/src/neon.c.o -o neon 
+/usr/bin/cc -O3 -DNDEBUG -rdynamic CMakeFiles/neon.dir/src/neon.c.o -o neon 

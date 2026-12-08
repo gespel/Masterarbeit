@@ -62,7 +62,7 @@ int main() {
     printf("variant,run_number,input_number,runtime_ms\n");
 
     for (int input_size = 2; input_size < 32768; input_size = input_size * 2) {
-        measure(input_size, 20);
+        measure(input_size, 30);
     }
 	
 

@@ -6,5 +6,5 @@ C_DEFINES =
 
 C_INCLUDES = -I/home/ubuntu/Sten/Masterarbeit/experiments/neon/include
 
-C_FLAGS = 
+C_FLAGS = -O3 -DNDEBUG
 

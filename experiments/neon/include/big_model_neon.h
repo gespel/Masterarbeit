@@ -17,16 +17,15 @@
 static void neon_layer(const int16_t *in, const int16_t *w, const int16_t *b, int16_t *out, int rows, int cols, int relu) {
     for (int r = 0; r < rows; r++) {
         const int16_t *wr = w + r * cols;
-        int64x2_t acc0 = vdupq_n_s64(0);
-        int64x2_t acc1 = vdupq_n_s64(0);
+        int64x2_t vacc = vdupq_n_s64(0);
         int c = 0;
         for (; c + 8 <= cols; c += 8) {
             int16x8_t wv = vld1q_s16(wr + c);
             int16x8_t iv = vld1q_s16(in + c);
-            acc0 = vpadalq_s32(acc0, vmull_s16(vget_low_s16(wv), vget_low_s16(iv)));
-            acc1 = vpadalq_s32(acc1, vmull_high_s16(wv, iv));
+            vacc = vpadalq_s32(vacc, vmull_s16(vget_low_s16(wv), vget_low_s16(iv)));
+            vacc = vpadalq_s32(vacc, vmull_high_s16(wv, iv));
         }
-        int64_t acc = vaddvq_s64(vaddq_s64(acc0, acc1));
+        int64_t acc = vaddvq_s64(vacc);
         for (; c < cols; c++)
             acc += (int32_t)wr[c] * (int32_t)in[c];
         acc >>= NN_SHIFT;
