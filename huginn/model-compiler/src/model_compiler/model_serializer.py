@@ -62,7 +62,7 @@ class ModelSerializer:
 
         return json.dumps(out, indent=4)
 
-    def _serialize_torch_neural_network(self, model) -> str:
+    def _serialize_torch_neural_network(self, model, data_type: str) -> str:
         out = {}
         print("Starting serializing a pytorch model...")
         out["type"] = "torch_neural_network"
@@ -88,14 +88,20 @@ class ModelSerializer:
                 for weight_index in range(0, param.weight.numel()):
                     weight = param.weight.view(-1)[weight_index].item()
                     if isinstance(weight, float):
-                        layers_weights.append(self.f32_to_int16(weight))
+                        if data_type == "int16":
+                            layers_weights.append(self.f32_to_int16(weight))
+                        else:
+                            layers_weights.append(weight)
                     else:
                         layers_weights.append(weight)
                     #print(param.weight.view(-1)[weight_index].item())
                 for bias_index in range(0, param.bias.numel()):
                     bias = param.bias.view(-1)[bias_index].item()
                     if isinstance(bias, float):
-                        layers_biases.append(self.f32_to_int16(bias))
+                        if data_type == "int16":
+                            layers_biases.append(self.f32_to_int16(bias))
+                        else:
+                            layers_biases.append(bias)
                     else:
                         layers_biases.append(bias)
                 model_weights.append(layers_weights)
@@ -112,10 +118,10 @@ class ModelSerializer:
             model_def["model_type"] = "autoencoder"
         return json.dumps(out, indent=4)
 
-    def serialize(self, model) -> str:
+    def serialize(self, model, data_type: str) -> str:
         out = ""
         if isinstance(model, torch.nn.Module):
-            out = self._serialize_torch_neural_network(model)
+            out = self._serialize_torch_neural_network(model, data_type)
         elif isinstance(model, RandomForestClassifier):
             out = self._serialize_random_forest(model)
 
@@ -127,29 +133,12 @@ class ModelSerializer:
         with open(name, "w") as f:
             f.write(self.model_string)
 
-class TestNetwork(torch.nn.Module):
-    def __init__(self):
-        super().__init__()
-
-        self.layers = torch.nn.Sequential(
-            torch.nn.Linear(8, 4),
-            torch.nn.ReLU(),
-            torch.nn.Linear(4, 2),
-            torch.nn.ReLU(),
-            torch.nn.Linear(2, 4),
-            torch.nn.ReLU(),
-            torch.nn.Linear(4, 8)
-        )
-
-    def forward(self, x):
-        return self.layers(x)
-
-
 def main():
     import argparse
     
     arg = argparse.ArgumentParser()
     arg.add_argument("model_path", type=str, help="Needed path to model to be serialized")
+    arg.add_argument("--data_type", type=str, default="int16", help="Data type for weights and biases (int16 or float32)")
 
     args = arg.parse_args()
 
@@ -160,7 +149,7 @@ def main():
             model = pickle.load(f)
 
     ms = ModelSerializer()
-    ms.serialize(model)
+    ms.serialize(model, args.data_type)
     ms.write_to_file(f"{args.model_path}.json")
 
 if __name__ == "__main__":
