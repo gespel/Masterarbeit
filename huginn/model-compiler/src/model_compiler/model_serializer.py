@@ -66,6 +66,7 @@ class ModelSerializer:
         out = {}
         print("Starting serializing a pytorch model...")
         out["type"] = "torch_neural_network"
+        out["data_type"] = data_type
         out["name"] = namer.generate(category='__all__', separator='_')
         print(model)
         out["model_def"] = {}

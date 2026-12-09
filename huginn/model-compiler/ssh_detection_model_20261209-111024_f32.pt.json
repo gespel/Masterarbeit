@@ -1,6 +1,7 @@
 {
     "type": "torch_neural_network",
-    "name": "improved_genomes",
+    "data_type": "float",
+    "name": "leather_dictator",
     "model_def": {
         "layers": [
             [
