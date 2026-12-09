@@ -153,29 +153,53 @@ class AnomalyDetectionNet(torch.nn.Module):
         print("Training finished.")
 
 class AttackDetectionNet(torch.nn.Module):
-    def __init__(self, input_vector_size=14):
+    def __init__(self, input_vector_size=14, dpa_model: bool = True):
         super().__init__()
-        self.layers = torch.nn.Sequential(
-            QLinear(input_vector_size, 64),
-            QReLU(),
-            QLinear(64, 128),
-            QReLU(),
-            QLinear(128, 256),
-            QReLU(),
-            QLinear(256, 128),
-            QReLU(),
-            QLinear(128, 64),
-            QReLU(),
-            QLinear(64, 32),
-            QReLU(),
-            QLinear(32, 16),
-            QReLU(),
-            QLinear(16, 8),
-            QReLU(),
-            QLinear(8, 4),
-            QReLU(),
-            QLinear(4, 1)
-        )
+        self.dpa_model = dpa_model
+        if dpa_model:
+            self.layers = torch.nn.Sequential(
+                QLinear(input_vector_size, 64),
+                QReLU(),
+                QLinear(64, 128),
+                QReLU(),
+                QLinear(128, 256),
+                QReLU(),
+                QLinear(256, 128),
+                QReLU(),
+                QLinear(128, 64),
+                QReLU(),
+                QLinear(64, 32),
+                QReLU(),
+                QLinear(32, 16),
+                QReLU(),
+                QLinear(16, 8),
+                QReLU(),
+                QLinear(8, 4),
+                QReLU(),
+                QLinear(4, 1)
+            )
+        else:
+            self.layers = torch.nn.Sequential(
+                torch.nn.Linear(input_vector_size, 64),
+                torch.nn.ReLU(),
+                torch.nn.Linear(64, 128),
+                torch.nn.ReLU(),
+                torch.nn.Linear(128, 256),
+                torch.nn.ReLU(),
+                torch.nn.Linear(256, 128),
+                torch.nn.ReLU(),
+                torch.nn.Linear(128, 64),
+                torch.nn.ReLU(),
+                torch.nn.Linear(64, 32),
+                torch.nn.ReLU(),
+                torch.nn.Linear(32, 16),
+                torch.nn.ReLU(),
+                torch.nn.Linear(16, 8),
+                torch.nn.ReLU(),
+                torch.nn.Linear(8, 4),
+                torch.nn.ReLU(),
+                torch.nn.Linear(4, 1)
+            )
         self.double()
         self.clip_parameters()
 
@@ -184,6 +208,8 @@ class AttackDetectionNet(torch.nn.Module):
 
     @torch.no_grad()
     def clip_parameters(self):
+        if not self.dpa_model:
+            return
         for p in self.parameters():
             p.clamp_(Q_MIN / Q_SCALE, Q_MAX / Q_SCALE)
 
@@ -279,6 +305,7 @@ def main():
     argparser.add_argument("--pos_weight", type=str, default="auto",
                            help="Loss weight for malicious samples: 'auto' (benign/malicious ratio of the training set), 'none' (unweighted) or a number.")
     argparser.add_argument("--model_type", type=str, default="attack_detection", choices=["attack_detection", "anomaly_detection"], help="Type of model to train: 'attack_detection' for binary classification or 'anomaly_detection' for autoencoder-based anomaly detection.")
+    argparser.add_argument("--dpa_model", action="store_true", help="If set, the model will be trained with fake-quantization for DPA resistance. Only applicable for attack_detection model type.")
     args = argparser.parse_args()
 
     if args.seed is not None:
@@ -304,24 +331,26 @@ def main():
 
             pos_weight = resolve_pos_weight(args.pos_weight, y_train)
 
-            m = AttackDetectionNet()
+            m = AttackDetectionNet(dpa_model=args.dpa_model)
             print(m)
             m.fit(list(zip(X_train, y_train)), batch_size=args.batch_size, epochs=args.epochs, pos_weight=pos_weight)
 
             if not args.dry_run:
                 torch.save(m, f"ssh_detection_model_{time.strftime('%Y%m%d-%H%M%S')}.pt")
 
-            out_q = dpa_inference(m, numpy.rint(X_test.numpy() * Q_SCALE))
-            y_pred = torch.from_numpy((out_q > DEVICE_THRESHOLD_Q).astype(numpy.int32))
             y_true = y_test.int()
-
             with torch.no_grad():
                 y_pred_train_path = (m(X_test).squeeze(1) > 0).int()
-            mismatches = int((y_pred != y_pred_train_path).sum())
-            if mismatches:
-                print(f"WARNING: fake-quant forward pass and DPA integer reference disagree on {mismatches} of {len(y_pred)} test flows.")
 
-            print_metrics("All flows (DPA integer inference)", y_true, y_pred)
+            if m.dpa_model:
+                out_q = dpa_inference(m, numpy.rint(X_test.numpy() * Q_SCALE))
+                y_pred = torch.from_numpy((out_q > DEVICE_THRESHOLD_Q).astype(numpy.int32))
+                mismatches = int((y_pred != y_pred_train_path).sum())
+                if mismatches:
+                    print(f"WARNING: fake-quant forward pass and DPA integer reference disagree on {mismatches} of {len(y_pred)} test flows.")
+                print_metrics("All flows (DPA integer inference)", y_true, y_pred)
+            else:
+                print_metrics("All flows (float inference)", y_true, y_pred_train_path)
             #print_metrics("SSH flows only", y_true[ssh_test], y_pred[ssh_test], telegram_bot=tb)
             #print_metrics("Baseline: port 22 => malicious", y_true, ssh_test.int(), telegram_bot=tb)
 
