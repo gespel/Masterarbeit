@@ -1,7 +1,7 @@
 {
     "type": "torch_neural_network",
     "data_type": "float",
-    "name": "leather_dictator",
+    "name": "loose_update",
     "model_def": {
         "layers": [
             [

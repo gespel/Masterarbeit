@@ -70,12 +70,12 @@ class ModelSerializer:
         out["name"] = namer.generate(category='__all__', separator='_')
         print(model)
         out["model_def"] = {}
-        
+
         model_def = out["model_def"]
         model_def["layers"] = []
         model_def["weights"] = []
         model_def["biases"] = []
-        
+
         model_layers = model_def["layers"]
         model_weights = model_def["weights"]
         model_biases = model_def["biases"]
@@ -139,7 +139,7 @@ def main():
     
     arg = argparse.ArgumentParser()
     arg.add_argument("model_path", type=str, help="Needed path to model to be serialized")
-    arg.add_argument("--data_type", type=str, default="int16", help="Data type for weights and biases (int16 or float32)")
+    arg.add_argument("--data_type", type=str, default="int16_t", help="Data type for weights and biases (int16 or float32)")
 
     args = arg.parse_args()
 

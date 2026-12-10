@@ -7,10 +7,11 @@ Q_MIN, Q_MAX = -(1 << 15), (1 << 15) - 1
 
 
 class ModelCompiler:
-    def __init__(self, model_function_prefix: str, neon_enabled: bool = False) -> None:
+    def __init__(self, model_function_prefix: str, neon_enabled: bool = False, data_type: str = "int16_t") -> None:
         self.model_function_prefix = model_function_prefix
         self.neon_enabled = neon_enabled
-        self.layer_function = f"""static void {self.model_function_prefix}layer(const int16_t *in, const int16_t *w, const int16_t *b, int16_t *out, int rows, int cols, int relu) {{
+        self.data_type = data_type
+        self.layer_function = f"""static void {self.model_function_prefix}layer(const {data_type} *in, const {data_type} *w, const {data_type} *b, {data_type} *out, int rows, int cols, int relu) {{
     for (int r = 0; r < rows; r++) {{
         int64_t acc = 0;
         for (int c = 0; c < cols; c++)
@@ -23,13 +24,13 @@ class ModelCompiler:
             acc = INT16_MAX;
         if (acc < INT16_MIN)
             acc = INT16_MIN;
-        out[r] = (int16_t)acc;
+        out[r] = ({data_type})acc;
     }}
 }}
 """
-        self.neon_layer_function = f"""static void {self.model_function_prefix}layer(const int16_t *in, const int16_t *w, const int16_t *b, int16_t *out, int rows, int cols, int relu) {{
+        self.neon_layer_function = f"""static void {self.model_function_prefix}layer(const {data_type} *in, const {data_type} *w, const {data_type} *b, {data_type} *out, int rows, int cols, int relu) {{
     for (int r = 0; r < rows; r++) {{
-        const int16_t *wr = w + r * cols;
+        const {data_type} *wr = w + r * cols;
         int64x2_t vacc = vdupq_n_s64(0);
         int c = 0;
         for (int i = 0; c + 8 <= cols; c += 8) {{
@@ -50,7 +51,7 @@ class ModelCompiler:
             acc = INT16_MAX;
         if (acc < INT16_MIN)
             acc = INT16_MIN;
-        out[r] = (int16_t)acc;
+        out[r] = ({data_type})acc;
     }}
 }}
 """
@@ -71,7 +72,7 @@ class ModelCompiler:
             #print(f"Layer: {name}, Weight shape: {weight.shape}")
             defines += f"#define {self.model_function_prefix}NN_H{i} {model_json["model_def"]["layers"][i][0]}\n"
 
-            weight_defs += f"    static const int16_t w{i+1}[{self.model_function_prefix}NN_H{i} * {self.model_function_prefix}NN_H{i+1}] = {{"
+            weight_defs += f"    static const {self.data_type} w{i+1}[{self.model_function_prefix}NN_H{i} * {self.model_function_prefix}NN_H{i+1}] = {{"
             for j in range(len(layer_weights)):
                 weight_defs += f"{layer_weights[j]}, "
                 if j % 16 == 15:
@@ -79,21 +80,21 @@ class ModelCompiler:
             weight_defs = weight_defs[:-2]
             weight_defs += "};\n"
 
-            bias_defs += f"    static const int16_t b{i+1}[{self.model_function_prefix}NN_H{i+1}] = {{"
+            bias_defs += f"    static const {self.data_type} b{i+1}[{self.model_function_prefix}NN_H{i+1}] = {{"
             for j in range(len(model_json["model_def"]["biases"][i])):
                 bias_defs += f"{model_json["model_def"]["biases"][i][j]}, "
             bias_defs = bias_defs[:-2]
             bias_defs += "};\n"
 
             if i != 0:
-                values_defs += f"    int16_t v{i}[{self.model_function_prefix}NN_H{i}];\n"
+                values_defs += f"    {self.data_type} v{i}[{self.model_function_prefix}NN_H{i}];\n"
 
             i += 1
         defines += f"#define {self.model_function_prefix}NN_H{i} {model_json["model_def"]["layers"][-1][1]}\n"
         
         out += f"{defines}\n"
         out += f"{self.neon_layer_function if self.neon_enabled else self.layer_function}\n"
-        out += f"static void {self.model_function_prefix}neural_network(const int16_t *input, int16_t *output) {{\n"
+        out += f"static void {self.model_function_prefix}neural_network(const {self.data_type} *input, {self.data_type} *output) {{\n"
         out += f"{weight_defs}\n{bias_defs}\n{values_defs}\n"
 
         for k in range(i):
@@ -181,7 +182,7 @@ def main():
 
     with open(args.model_path, "r") as f:
         model_json = json.load(f)
-        model_compiler = ModelCompiler(model_function_prefix=args.model_function_prefix)
+        model_compiler = ModelCompiler(model_function_prefix=args.model_function_prefix, data_type=model_json["data_type"])
 
         if model_json["type"] == "torch_neural_network":
             c_code = model_compiler.compile_mlp(model_json)
