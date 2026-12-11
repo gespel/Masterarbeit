@@ -1,5 +1,5 @@
 import json
-
+from jinja2 import Template
 
 FRAC_BITS = 15
 Q_SCALE = 1 << FRAC_BITS
@@ -109,6 +109,12 @@ class ModelCompiler:
         out += "}\n"
         return out
 
+    def compile_mlp_jinja(self, model_json: dict) -> str:
+        with open("templates/model.h.jinja", "r") as f:
+            header_template = Template(f.read())
+
+        print(header_template.render(test="asd", model=model_json, model_function_prefix=self.model_function_prefix))
+
     def compile_random_forest(self, model_json: dict) -> str:
         out = "#include <stdint.h>\n\n"
 
@@ -185,9 +191,10 @@ def main():
         model_compiler = ModelCompiler(model_function_prefix=args.model_function_prefix, data_type=model_json["data_type"])
 
         if model_json["type"] == "torch_neural_network":
-            c_code = model_compiler.compile_mlp(model_json)
+            #c_code = model_compiler.compile_mlp(model_json)
+            c_code = model_compiler.compile_mlp_jinja(model_json=model_json)
         elif model_json["type"] == "scikit_random_forest":
             c_code = model_compiler.compile_random_forest(model_json)
         #print(c_code)
-        with open(args.output_path, "w") as g:
-            g.write(c_code)
+        #with open(args.output_path, "w") as g:
+        #    g.write(c_code)

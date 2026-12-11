@@ -1,7 +1,9 @@
 {
     "type": "torch_neural_network",
+    "data_type": "float",
     "name": "satisfying_chemiosmosis",
     "model_def": {
+        "num_layers": 4,
         "layers": [
             [
                 14,

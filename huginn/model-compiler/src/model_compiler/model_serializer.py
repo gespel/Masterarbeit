@@ -117,6 +117,9 @@ class ModelSerializer:
             model_def["model_type"] = "binary_classification"
         elif linear_layers[-1].out_features == linear_layers[0].in_features:
             model_def["model_type"] = "autoencoder"
+
+        out["model_def"]["num_layers"] = len(out["model_def"]["layers"])
+        
         return json.dumps(out, indent=4)
 
     def serialize(self, model, data_type: str) -> str:
