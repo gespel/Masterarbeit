@@ -40,13 +40,14 @@ def main():
                     elif weight < 0:
                         red = -weight /32768
                 
-                    G.add_edge(f"{layer}_{id}", f"{layer + 1}_{next_layer_node_index}", color=(red, 0.0, blue, pow(abs(weight / 32768), 2)))
+                    #G.add_edge(f"{layer}_{id}", f"{layer + 1}_{next_layer_node_index}", color=(red, 0.0, blue, pow(abs(weight / 32768), 1)))
+                    G.add_edge(f"{layer}_{id}", f"{layer + 1}_{next_layer_node_index}", color=(red, 0.0, blue))
         for node in G.nodes:
             G.nodes[node]["layer"] = int(node.split("_")[0])
 
         pos = nx.multipartite_layout(G, subset_key="layer")
         edge_colors = [G.edges[e]["color"] for e in G.edges]
-        nx.draw(G, pos, node_size=50, width=0.2, edge_color=edge_colors)
+        nx.draw(G, pos, node_size=0.1, width=0.001, edge_color=edge_colors)
         plt.savefig("model.pdf")
         #plt.show()
 
