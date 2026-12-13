@@ -10,6 +10,10 @@ Das Kopieren übernimmt die Netzwerkkarte (NIC) per **RDMA Write**. Die DPA erte
 | [kernel.c](../huginn/src/device/kernel.c) (DPA) | `mal_report`, `sq_poll` |
 | [host.c](../huginn/src/host.c) (Arm) | `rdma_env_init`, `setup_malicious`, `mal_consumer` |
 
+## Zusammenfassung
+
+Die DPA legt den Flow-Record mit einer fortlaufenden Sequenznummer im Staging-Ring ab, schreibt einen Auftrag mit Quell- und Zieladresse in die Send Queue und benachrichtigt die Netzwerkkarte über die Doorbell. Diese kopiert den Record per RDMA Write in den Ring im Arm-Speicher und bestätigt der DPA den Abschluss über die Completion Queue, wodurch der Platz im Staging-Ring wieder frei wird. Der Consumer auf dem Arm fragt den jeweils nächsten Platz seines Rings ab und erkennt einen neuen Record daran, dass dieser die erwartete Sequenznummer trägt.
+
 ## Überblick
 
 ![RDMA Write von der DPA zum Arm](rdma_objekte.png)
@@ -217,4 +221,5 @@ Die DPA erfährt nie, wie weit der Arm gelesen hat. Das ist Absicht, denn sie so
 ## Stand (2026-12-13)
 
 - Die Logik in `kernel.c` ist mit nachgebildeten FlexIO-Funktionen und einer simulierten NIC getestet, auch mit vollem Ring, langsamem Arm, Zählerüberlauf und Übertragungsfehlern.
-- Mit `dpacc` ist diese Fassung noch nicht übersetzt und auf der BlueField noch nicht gelaufen.
+- DPA- und Host-Code übersetzen im Devcontainer (x86) ohne Warnungen. Die Feldpositionen von `struct malicious_flow_record` sind für die DPA (BlueField-3) und den Host geprüft und gleich.
+- Auf der BlueField ist diese Fassung noch nicht gelaufen.
