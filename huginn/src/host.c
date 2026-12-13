@@ -198,7 +198,7 @@ static void setup_malicious(struct rdma_env *env, struct flexio_event_handler *e
 	dpa_qp_connect(dqp, flexio_qp_get_qp_num(rqp), env);
 	dpa_qp_connect(rqp, ctx->qp_num, env);
 
-	size_t stage_bsize = (size_t)MAL_RING_SIZE * sizeof(struct malicious_flow_record);
+	size_t stage_bsize = (size_t)SQ_DEPTH * sizeof(struct malicious_flow_record);
 	DOCA_TRY(flexio_buf_dev_alloc(proc, stage_bsize, &ctx->mal_stage));
 	DOCA_TRY(flexio_buf_dev_memset(proc, 0, stage_bsize, ctx->mal_stage));
 	struct flexio_mkey *mkey;

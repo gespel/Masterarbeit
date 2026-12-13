@@ -1,395 +1,220 @@
-# Malicious Flows per RDMA zum Host
+# Malicious Flows per RDMA zum Arm
 
-Wenn das neuronale Netz auf der DPA einen Flow als malicious einstuft, landet der komplette `struct flow` per **RDMA Write** in einem Ringpuffer im Speicher des Host-Prozesses (`huginn` auf dem Arm). Ein Thread auf dem Host liest die Flows dort aus.
+Stuft der Random Forest auf der DPA einen Flow als bösartig ein, kommt eine Kopie dieses Flows in den Speicher des Arm. Dort prüft ihn das große Modell nach.
 
-Code:
+Das Kopieren übernimmt die Netzwerkkarte (NIC) per **RDMA Write**. Die DPA erteilt nur den Auftrag und arbeitet sofort weiter.
 
-- [huginn/src/common.h](../huginn/src/common.h): Konstanten, `struct malicious_flow_record`, neue Felder in `struct pkt_ctx`
-- [huginn/src/device/kernel.c](../huginn/src/device/kernel.c): `mal_report`, `mal_flush`, `sq_post`, `sq_poll`
-- [huginn/src/host.c](../huginn/src/host.c): `rdma_env_init`, `setup_mal`, `dpa_qp_connect`, `mal_consumer`
-
-## Warum RDMA und kein FlexIO Window?
-
-Mit einem Window schreibt die DPA selbst, Wort für Wort, über PCIe in den Host-Speicher, und der DPA-Thread wartet bei jedem Store mit. Beim RDMA Write legt die DPA nur einen 64-Byte-Auftrag (WQE) ab und klingelt die Doorbell. Die Daten kopiert danach die NIC per DMA, und der DPA-Thread arbeitet sofort weiter.
-
-Messungen dazu stehen in `VeloxFlowTests/micro_benchmarks/performance/dpamem_bench/RESULTS.md` (BlueField-3, 1 MiB DPA → Arm):
-
-| Weg | Durchsatz |
+| Datei | Wichtige Funktionen |
 |---|---|
-| Window-Kopie durch die DPA | ~0,3 GB/s |
-| RDMA (READ durch den Arm) | ~9,6 GB/s |
-
-Ein RDMA Write, den die DPA selbst postet (der Weg hier), ist dort noch nicht gemessen.
+| [common.h](../huginn/src/common.h) | Konstanten, `struct pkt_ctx`, `struct malicious_flow_record` |
+| [kernel.c](../huginn/src/device/kernel.c) (DPA) | `mal_report`, `sq_poll` |
+| [host.c](../huginn/src/host.c) (Arm) | `rdma_env_init`, `setup_malicious`, `mal_consumer` |
 
 ## Überblick
 
-```
-                DPA (EU i)                                    Arm (huginn)
- ┌──────────────────────────────────────┐            ┌────────────────────────────┐
- │ infer_flow ─► mal_report             │            │                            │
- │                │ memcpy 76 B          │            │  rings[i]  (ibv_reg_mr)    │
- │                ▼                      │            │  1024 × 128 B              │
- │  Staging-Ring (1024 × 128 B, mkey)    │            │      ▲                     │
- │                                       │            │      │ seq pollen          │
- │ pkt_handler-Ende ─► mal_flush         │            │  mal_consumer (pthread)    │
- │   sq_post: WQE in SQ                  │            │      │                     │
- │   Doorbell ───────────┐               │            │  handle_malicious → stdout │
- │                       ▼               │            └──────▲─────────────────────┘
- │  QP_req (SQ, DPA)   NIC liest WQE +   │                   │
- │                     Staging-Daten     │   RC, Loopback    │ DMA in rings[i]
- │                       └──────────────────► QP_resp ──────┘
- │  SQ-CQ ◄── CQE (jeder 16. WQE)        │   (FlexIO, nur HW)
- └──────────────────────────────────────┘
-```
+![RDMA Write von der DPA zum Arm](rdma_objekte.png)
 
-Jede der 176 EUs (11 Kerne × 16) bekommt ihr eigenes Set aus Objekten. Damit hat jeder Ring genau einen Schreiber, und zwischen den EUs braucht es weder Locks noch Atomics.
+(erzeugt mit [rdma_objekte.py](rdma_objekte.py))
 
-## Abbildung: Das Prinzip in vier Schritten
+Es gibt vier Ringe. Jede der 176 EUs (Hardware-Threads der DPA) hat ihren eigenen Satz, deshalb braucht es keine Locks.
 
-![RDMA WRITE von der DPA zum Host](rdma_objekte.png)
+| Ring | Liegt auf | Plätze | Inhalt | Schreibt | Liest |
+|---|---|---|---|---|---|
+| Staging-Ring `mal_stage` | DPA | 256 | die Flows | DPA | NIC |
+| Send Queue `sq_ring` | DPA | 256 | Aufträge an die NIC | DPA | NIC |
+| Completion Queue `sq_cq_ring` | DPA | 256 | Quittungen der NIC | NIC | DPA |
+| Arm-Ring `rings[eu]` | Arm | 1024 | die Flows | NIC | Arm |
 
-Erzeugt mit [rdma_objekte.py](rdma_objekte.py).
+**Grundregel:** ein Flow = ein Auftrag = eine Quittung, alle mit derselben Nummer.
 
-Die DPA trennt **Daten** und **Aufträge**:
+## Ablauf
 
-- Im **Staging-Ring** liegen die Flows selbst.
-- In der **Send Queue** liegen nur kurze Aufträge (WQEs), z. B. „kopiere Slot *k* in den Host-Ring“.
+Der Code ist hier vereinfacht.
 
-Danach arbeitet die DPA nicht mehr mit, den Rest erledigt die NIC:
-
-1. `dqp` liest den Auftrag aus der Send Queue.
-2. `dqp` liest die Flow-Daten aus dem Staging-Ring.
-3. `dqp` schickt sie per RDMA WRITE an `rqp`.
-4. `rqp` schreibt sie in den Host-Ring, an dieselbe Stelle wie im Staging-Ring.
-
-**`dqp` und `rqp`** sind die beiden Enden einer Verbindung, so wie zwei Sockets bei TCP. Sie liegen als Einträge in der NIC, nicht im Speicher. Jede QP („Queue Pair“) hat eigentlich zwei Queues: eine Send Queue (SQ) und eine Receive Queue (RQ). Bei RDMA WRITE bestimmt aber der Sender, wohin geschrieben wird. Deshalb braucht nur `dqp` eine SQ, und `rqp` hat gar keine Queue.
-
-## Abbildung: Momentaufnahme einer EU
-
-![Export bösartiger Flows DPA → Host](rdma_malicious_flows.png)
-
-Erzeugt mit [rdma_malicious_flows.py](rdma_malicious_flows.py) (`python3 rdma_malicious_flows.py` schreibt PNG und PDF).
-
-Die Abbildung zeigt **eine** EU zu **einem** Zeitpunkt. Sie hat drei Bänder, eins pro Domäne:
-
-| Band | Wer arbeitet dort | Pfeilfarbe |
-|---|---|---|
-| DPA (blau) | Software der EU: `mal_report`, `mal_flush`, `sq_poll` | blau |
-| ConnectX-NIC (orange) | Hardware: die beiden QPs `dqp` und `rqp`, DMA, CQEs | orange |
-| Host (grün) | Thread `mal_consumer` auf dem Arm | grün |
-
-Durchgezogene Pfeile schreiben, gestrichelte lesen. Die Ringe sind verkürzt: 16 statt 1024 Records, 10 statt 64 WQEs, 8 statt 64 CQEs. Die Zahl in einem Slot ist die `seq` des Records, der dort gerade liegt.
-
-### Wie man die Ringe liest
-
-Ein Record mit Zähler *n* bekommt `seq = n + 1` und liegt in Slot `n & 15` (im echten Code `n & 1023`). Daher stehen im Staging-Ring vorne 17…27 (aktuelle Runde) und hinten noch 12…16 (vorige Runde, grau beschriftet = frei).
-
-Die drei Zähler unter `mal_stage` teilen den Ring in Abschnitte, genau wie im Diagramm unter [Indizes](#indizes):
-
-| Slots | seq | Farbe | Zustand |
-|---|---|---|---|
-| 0–2 | 17–19 | grau | `< mal_acked = 19`: von der NIC gelesen und bestätigt, Slot darf überschrieben werden |
-| 3–6 | 20–23 | orange | `[mal_acked, mal_posted)`: WQE ist gepostet, die NIC hat noch nicht bestätigt |
-| 7–10 | 24–27 | blau | `[mal_posted, mal_pi)`: von `mal_report` geschrieben, aber noch kein WQE |
-| 11–15 | 12–16 | weiß | frei, nächster Record kommt nach Slot 11 (`mal_pi = 27`) |
-
-Die blauen Records 24–27 gehen beim nächsten `mal_flush` raus, also am Ende des laufenden `pkt_handler`-Aufrufs. Die orangen 20–23 sind unterwegs. Ihre Staging-Slots bleiben belegt, bis ein CQE sie freigibt, denn die NIC liest die Daten asynchron (Schritt 5).
-
-Der **Host-Ring** hat dasselbe Layout, Slot *k* auf der DPA landet in Slot *k* auf dem Host. Dort sieht man:
-
-- Slots 0–1 (seq 17, 18): schon von `mal_consumer` verarbeitet, `ci[i] = 18`.
-- Slot 2 (seq 19, grün): angekommen, noch nicht gelesen. Der Consumer erwartet `ci + 1 = 19`, findet genau das und ruft beim nächsten Durchlauf `handle_malicious` auf.
-- Slots 3–6 (orange): Hier schreibt der RDMA Write für 20–23 gerade hinein. Solange er nicht durch ist, steht dort noch die alte Runde (seq 4–7). Der Consumer sieht `seq < expected` und geht zur nächsten EU weiter. Er liest also nie einen alten Record doppelt.
-- Slots 7–15: alte Runde (8–16), werden erst in späteren Writes überschrieben.
-
-**Send Queue und CQ:** In `sq_ring` sind zwei WQEs abgeschlossen (grau, links von `sq_ci`) und drei offen (orange, zwischen `sq_ci` und `sq_pi`). Nur der mittlere trägt ein **S**, ist also signalisiert (siehe [Selective Signaling](#3-sq_post-ein-wqe)). In `sq_cq_ring` ist ein CQE schon verbraucht (grau) und einer neu (orange) an der Position `sq_cq_ci`. Den holt `sq_poll` beim nächsten Aufruf ab und schiebt damit `sq_ci` und `mal_acked` nach vorn.
-
-### Die Schritte 1–10
-
-Die Nummern in der Abbildung folgen einem Record von der Erkennung bis zur Ausgabe. Farbe der Nummer = wer den Schritt ausführt.
-
-| # | Wer | Was | Abschnitt |
-|---|---|---|---|
-| 1 | DPA | `mal_report` kopiert den Flow nach `mal_stage[mal_pi & M]`, setzt `seq = mal_pi + 1`, `mal_pi++`. Nur lokaler DPA-Speicher. | [1.](#1-mal_report-flow-in-den-staging-ring) |
-| 2 | DPA | `mal_flush` baut für `[mal_posted, mal_pi)` einen WQE (zwei bei Umbruch am Ringende) in `sq_ring`. | [2.](#2-mal_flush-alle-neuen-records-auf-einmal-posten) |
-| 3 | DPA | Fence, dann Doorbell mit `sq_pi` an die NIC. Ab hier arbeitet der DPA-Thread weiter, ohne zu warten. | [2.](#2-mal_flush-alle-neuen-records-auf-einmal-posten) |
-| 4 | NIC | `dqp` liest den neuen WQE aus `sq_ring`. | [4.](#4-was-die-nic-macht) |
-| 5 | NIC | `dqp` liest die Records per `mal_lkey` aus `mal_stage + off`. | [4.](#4-was-die-nic-macht) |
-| 6 | NIC | RDMA Write `dqp → rqp`. Beide QPs sitzen auf derselben NIC (Loopback), das Paket erreicht nie das Kabel. | [Verbindungsparameter](#warum-diese-verbindungsparameter) |
-| 7 | NIC | `rqp` prüft `mal_rkey` gegen die Host-MR und schreibt per DMA nach `mal_raddr + off`, also in denselben Slot wie auf der DPA. | [4.](#4-was-die-nic-macht) |
-| 8 | NIC | Nach dem ACK schreibt `dqp` einen CQE in `sq_cq_ring`, aber nur für signalisierte WQEs (jeder 16. oder Ring halb voll). | [3.](#3-sq_post-ein-wqe) |
-| 9 | DPA | `sq_poll` liest den CQE, setzt `sq_ci` und `mal_acked = sq_rec_end[wc]` und meldet der NIC über `sq_cq_dbr`, dass der CQE-Slot frei ist. | [5.](#5-sq_poll-completions-abräumen) |
-| 10 | Host | `mal_consumer` liest `seq` mit Acquire. Ist es `ci + 1`, wird der Record verarbeitet. | [Host](#host-mal_consumer) |
-
-Schritte 1–3 kosten die DPA nur lokale Speicherzugriffe und einen MMIO-Store (Doorbell). Die eigentliche Datenbewegung, 4–8, macht die NIC allein. Das ist der Vorteil gegenüber dem Window aus [Warum RDMA](#warum-rdma-und-kein-flexio-window).
-
-### Zwei Kreisläufe, kein gemeinsamer
-
-In der Abbildung gibt es zwei getrennte Rückkopplungen:
-
-- **DPA ↔ NIC:** Schritt 8 → 9 gibt Staging-Slots frei. Das ist der einzige Gegendruck. Fehlt er (Ring voll), verwirft `mal_report` neue Flows (`dropped`).
-- **NIC → Host:** Schritt 7 → 10 ist eine Einbahnstraße. Der Host meldet nicht zurück, wie weit er gelesen hat (Kasten „Kein Rückkanal zur DPA“). Ist er zu langsam, überschreibt Schritt 7 ungelesene Slots, und der Consumer erkennt das am Sprung in `seq` (`lost`).
-
-Die Staging-Slots sind also durch die NIC abgesichert, die Host-Slots nicht. Das ist gewollt: Die DPA soll nie auf den Arm warten.
-
-### Aufbau eines WQE (unten rechts)
-
-Die vier 16-Byte-Segmente entsprechen der Tabelle in [3. `sq_post`](#3-sq_post-ein-wqe). Wichtig ist, dass Quelle (`mal_stage + off`) und Ziel (`mal_raddr + off`) denselben Offset benutzen. Deshalb reicht ein einziger WQE für einen zusammenhängenden Bereich, und nur der Umbruch am Ringende erzwingt einen zweiten.
-
-## Objekte pro EU
-
-| Objekt | Liegt in | Schreibt | Liest | Angelegt in |
-|---|---|---|---|---|
-| Staging-Ring (`mal_stage`), 1024 × 128 B | DPA-Speicher | DPA (`mal_report`) | NIC (über `mal_lkey`) | `setup_mal` |
-| Device-mkey auf dem Staging-Ring | – | – | NIC | `flexio_device_mkey_create` |
-| SQ (`sq_ring`), 64 WQEs × 64 B | DPA-Speicher | DPA (`sq_post`) | NIC | `setup_mal` |
-| SQ-CQ (`sq_cq_ring`), 64 CQEs | DPA-Speicher | NIC | DPA (`sq_poll`) | `flexio_cq_create` |
-| Doorbell-Records (`dbr`, 64 B) | DPA-Speicher | DPA/NIC | NIC/DPA | `setup_mal` |
-| Requester-QP (`dqp`) | – | – | – | `flexio_qp_create` mit SQ |
-| Responder-QP (`rqp`) | – | – | – | `flexio_qp_create` mit `no_sq = 1` |
-| Host-Ring `rings[eu]`, 1024 × 128 B | Arm-Speicher | NIC (über `mal_rkey`) | Arm (`mal_consumer`) | `rdma_env_init` |
-
-Alle Host-Ringe liegen hintereinander in **einem** Speicherblock mit **einer** MR (`env->mr`). EU *i* schreibt ab `rings + i * MAL_RING_SIZE` (`ctx->mal_raddr`).
-
-Die 64 Byte für die Doorbell-Records teilen sich so auf:
-
-| Offset | Inhalt |
-|---|---|
-| 0 | CQ-Doorbell der SQ-CQ (`sq_cq_dbr`) |
-| 16 | WQ-Doorbell der Requester-QP |
-| 32 | WQ-Doorbell der Responder-QP |
-
-## Der Record
+**Die DPA verschickt** (`mal_report`):
 
 ```c
-struct malicious_flow_record {
-	struct flow f;        /*   0..75  kompletter Flow           */
-	int16_t score;        /*  76..77  out[0] des Netzes         */
-	uint16_t eu;          /*  78..79  welche EU                 */
-	uint32_t ts;          /*  80..83  __dpa_thread_time()       */
-	uint8_t _pad[40];     /*  84..123                           */
-	uint32_t seq;         /* 124..127 Sequenznummer, zuletzt    */
-} __attribute__((aligned(64)));
+sq_poll(c);                             // 1. Quittungen lesen, mal_ci erhöhen
+
+if (mal_pi - mal_ci >= 256) return;     // 2. kein Platz frei? Flow verwerfen
+
+stage[mal_pi & 255]     = flow;         // 3. Flow ablegen
+stage[mal_pi & 255].seq = mal_pi + 1;   //    und nummerieren
+
+sq_ring[mal_pi & 255] = {               // 4. Auftrag schreiben
+    von:  stage[mal_pi & 255],
+    nach: arm_ring[mal_pi & 1023]
+};
+
+mal_pi++;                               // 5. weiterzählen
+doorbell(mal_pi);                       // 6. NIC starten
 ```
 
-- **128 Byte**, also genau zwei Cachelines. Die Offsets im Ring sind damit einfache Shifts.
-- **`seq` steht am Ende.** Der Host erkennt einen neuen Record daran, dass `seq` den erwarteten Wert hat (siehe [Host](#host-mal_consumer)).
-- **Zwei `_Static_assert`s** in `common.h` prüfen `sizeof(struct flow) == 76` und `sizeof(struct malicious_flow_record) == 128`. Host (gcc, aarch64) und DPA (dpacc/clang, RISC-V) kompilieren `common.h` getrennt. Hätten sie ein anderes Layout, würde der Host Müll lesen. So bricht stattdessen der Build ab.
-
-## Setup auf dem Host
-
-### `rdma_env_init` (einmal)
-
-1. **Port und GID abfragen** (`ibv_query_port`, `ibv_query_gid` mit `GID_INDEX = 0`).
-2. **Eigene MAC aus der GID ableiten.** Die link-local GID ist eine EUI-64 aus der MAC: Bytes 8–10 und 13–15, Bit 1 von Byte 8 invertiert (`^ 2`).
-3. **Host-Ringe anlegen:** `aligned_alloc(4096, 176 × 1024 × 128 B)` (≈ 22 MiB), auf 0 setzen und mit `ibv_reg_mr(..., LOCAL_WRITE | REMOTE_WRITE)` registrieren. `REMOTE_WRITE` braucht es, damit fremde RDMA Writes auf die MR erlaubt sind. Die 0 ist wichtig, denn `seq = 0` bedeutet „nie geschrieben“.
-
-### `setup_mal` (pro EU, aus `create_handler`)
-
-1. **SQ-CQ:** 64 CQEs im DPA-Speicher, alle mit Owner-Bit 1 (wie bei der RX-CQ). Die CQ wird an den Thread der EU gehängt (`FLEXIO_CQ_ELEMENT_TYPE_DPA_THREAD`), aber mit `no_arm = true`. Sie löst also nie selbst einen Handler aus, die DPA pollt sie.
-2. **SQ-Ring:** 64 × 64 B im DPA-Speicher.
-3. **Requester-QP** (`dqp`): RC, SQ im DPA-Speicher, keine RQ (`ZERO_SIZE_RQ`), SQ-CQ von oben.
-4. **Responder-QP** (`rqp`): RC, `no_sq = 1`, keine RQ. Sie hat also keinerlei Queues, nur einen QP-Kontext in der NIC. Ein RDMA Write verbraucht beim Empfänger keinen Receive-WQE und erzeugt dort keinen CQE, also reicht das.
-5. **Verbinden** (`dpa_qp_connect`, in beide Richtungen): RESET → INIT → RTR → RTS mit
-   - `remote_qp_num` = QP-Nummer der Gegenseite
-   - `rgid_or_rip` = **eigene** GID, `dest_mac` = **eigene** MAC, `grh = 1`
-   - `fl = 0` (kein Force-Loopback)
-   - `path_mtu` = aktive MTU des Ports
-6. **Staging-Ring:** 1024 × 128 B im DPA-Speicher, dazu ein Device-mkey (`flexio_device_mkey_create`, `LOCAL_WRITE`). Dessen ID ist `mal_lkey`.
-7. **Kontext füllen:** `qp_num`, `mal_lkey`, `mal_rkey = env->mr->rkey`, `mal_raddr`, `eu`.
-
-Danach kopiert `create_handler` den Kontext mit `to_dpa` auf die DPA und startet den Handler.
-
-### Warum diese Verbindungsparameter?
-
-- **Eigene GID/MAC, `fl = 0`:** Das Paket geht an den eigenen Port und wird in der NIC zurückgeführt, ohne das Kabel zu erreichen. Im dpamem-Benchmark hat sich gezeigt: Mit `fl = 1` oder einer MAC von 0 erreicht die QP zwar RTS, aber kein Request wird je abgeschlossen (siehe Kommentar in `dpamem_host.c`, `setup_rdma_write`).
-- **`GID_INDEX` muss auf die link-local GID (EUI-64) zeigen**, sonst stimmt die abgeleitete MAC nicht.
-
-### Warum ist der Responder keine ibv-QP auf dem Arm?
-
-Ursprünglich war pro EU eine `ibv_create_qp` auf dem Arm vorgesehen. Ab EU 32 schlug das mit `ENOMEM` fehl. Wahrscheinlich gehen dem ibv-Kontext die UARs/bfregs aus, denn jede Arm-QP mit SQ braucht eine Doorbell-Seite. Eine FlexIO-QP mit `no_sq = 1` braucht auf dem Arm keine Ressourcen.
-
-### Consumer-Thread
-
-Nach `steer_flows` startet `main` den Thread `mal_consumer` mit `pthread_create`.
-
-## Laufzeit auf der DPA
-
-### Indizes
-
-Jede EU verwaltet zwei Gruppen von 32/64-Bit-Zählern. Die Zähler wachsen nur. Erst beim Zugriff auf den Ring wird mit `& MASK` reduziert.
-
-**Records** (Staging-Ring):
-
-```
-   mal_acked        mal_posted        mal_pi
-       │                 │               │
-───────┼─────────────────┼───────────────┼──────────────►
- von NIC gelesen │ gepostet,        │ geschrieben,    │ frei
- (Slot frei)     │ NIC noch nicht   │ noch kein WQE   │
-                 │ bestätigt        │                 │
-```
-
-| Zähler | Bedeutung | Erhöht in |
-|---|---|---|
-| `mal_pi` | Anzahl geschriebener Records | `mal_report` |
-| `mal_posted` | bis hier sind WQEs gepostet | `mal_flush` |
-| `mal_acked` | bis hier hat die NIC gelesen und der Responder bestätigt | `sq_poll` |
-
-Der Ring ist voll, wenn `mal_pi - mal_acked >= MAL_RING_SIZE`.
-
-**Send Queue:**
-
-| Zähler | Bedeutung |
-|---|---|
-| `sq_pi` | nächster freier WQE-Slot / Wert für die Doorbell |
-| `sq_ci` | bis hier sind WQEs abgeschlossen |
-| `sq_cq_ci` | nächster erwarteter CQE in der SQ-CQ |
-| `sq_rec_end[w]` | `mal_pi`-Stand, den WQE `w` abschließt |
-
-### 1. `mal_report`: Flow in den Staging-Ring
-
-Wird in `infer_flow` aufgerufen, sobald `out[0] > NN_THRESHOLD` gilt, und zwar **vor** `flow_free`:
-
-1. **Voll?** Bei `mal_pi - mal_acked >= 1024` wird zuerst die SQ-CQ gepollt (`sq_poll`), vielleicht ist inzwischen Platz. Ist der Ring dann immer noch voll, gilt `mal_dropped++` und der Flow ist verloren.
-2. **Kopieren:** `memcpy` des ganzen `struct flow` (76 B) nach `mal_stage[mal_pi & 1023]`, dazu `score`, `eu`, `ts`.
-3. **`seq = mal_pi + 1`** (Record Nummer *n* hat `seq = n + 1`, damit 0 frei bleibt für „leer“), danach `mal_pi++`.
-
-Warum die Kopie nötig ist: `flow_free` gibt den Tabellenslot frei, und `flow_update` kann ihn sofort neu vergeben. Die NIC liest die Daten aber erst später asynchron. Würde der WQE direkt auf den Tabelleneintrag zeigen, käme womöglich ein halb überschriebener Flow beim Host an.
-
-Bis hierher geschieht alles im lokalen DPA-Speicher, ohne PCIe.
-
-### 2. `mal_flush`: alle neuen Records auf einmal posten
-
-Wird **einmal pro `pkt_handler`-Aufruf** aufgerufen, nach `bucket_cleaner` und vor `flexio_dev_cq_arm`. Alle Flows, die in diesem Aufruf malicious waren, gehen dadurch gemeinsam raus.
-
-1. **`sq_poll`**, um abgeschlossene WQEs abzuräumen.
-2. **Nichts zu tun** bei `mal_posted == mal_pi`: dann sofort zurück.
-3. **SQ fast voll** bei `sq_pi - sq_ci > SQ_DEPTH - 2`: zurück. Die Records bleiben im Staging-Ring und gehen beim nächsten Aufruf raus. Geprüft wird auf 2, weil ein Flush höchstens 2 WQEs braucht.
-4. **WQEs bauen:**
-   - Liegt der Bereich `[mal_posted, mal_pi)` am Stück im Ring, reicht **ein** `sq_post`.
-   - Bricht er am Ringende um, sind es **zwei**: bis zum Ende, dann ab Slot 0. Ein RDMA Write braucht einen zusammenhängenden Quell- und Zielbereich. Weil Staging- und Host-Ring dasselbe Layout haben (Slot *k* → Slot *k*), stimmt das für beide Seiten zugleich.
-5. **Fence** `__dpa_thread_fence(__DPA_MEMORY, __DPA_W, __DPA_W)`: WQEs und Staging-Daten müssen im Speicher stehen, bevor die NIC von der Doorbell erfährt.
-6. **Doorbell** `flexio_dev_qp_sq_ring_db(sq_pi, qp_num)`: teilt der NIC den neuen Producer-Index der SQ mit.
-7. `mal_posted = mal_pi`.
-
-### 3. `sq_post`: ein WQE
-
-Ein WQE belegt einen 64-Byte-Slot (WQEBB) mit 4 Segmenten zu je 16 Byte:
-
-| Segment | Setter | Inhalt |
-|---|---|---|
-| 0 | `flexio_dev_swqe_seg_ctrl_set` | Opcode `RDMA_WRITE`, WQE-Index `sq_pi`, QP-Nummer, Anzahl Segmente, CQE-Modus |
-| 1 | `flexio_dev_swqe_seg_rdma_set` | Zieladresse `mal_raddr + off`, `mal_rkey` |
-| 2 | `flexio_dev_swqe_seg_mem_ptr_data_set` | Länge `n × 128`, `mal_lkey`, Quelladresse `mal_stage + off` |
-| 3 | – | unbenutzt |
-
-`off = (from & 1023) × 128` ist auf beiden Seiten derselbe Offset.
-
-Außerdem merkt sich `sq_post` in `sq_rec_end[sq_pi & 63]`, bis zu welchem Record dieser WQE reicht. Daraus kann `sq_poll` später `mal_acked` setzen.
-
-**Selective Signaling:** Nicht jeder WQE erzeugt einen CQE. Signalisiert (`CQE_ALWAYS`) wird nur, wenn
-
-- `sq_pi % 16 == 15` (jeder 16. WQE, `SIG_EVERY`), **oder**
-- `end - mal_acked >= 512` (mehr als ein halber Ring ist unbestätigt).
-
-Alle anderen WQEs laufen mit `CQE_ON_CQE_ERROR` und melden sich nur im Fehlerfall. Das spart CQEs und Polling, denn ein CQE für WQE *w* bedeutet: *w* und alle WQEs davor sind fertig. RC-QPs arbeiten der Reihe nach.
-
-Die zweite Bedingung verhindert einen Deadlock bei wenig Verkehr. Ohne sie könnte der Staging-Ring voll laufen, während alle offenen WQEs unsignalisiert sind. Dann käme kein CQE, `mal_acked` bliebe stehen, jeder neue Flow würde verworfen, und es gäbe nichts mehr zu posten, was signalisiert werden könnte.
-
-### 4. Was die NIC macht
-
-1. Sie liest den WQE aus der SQ im DPA-Speicher.
-2. Sie liest `n × 128` Byte aus dem Staging-Ring (über `mal_lkey`).
-3. Sie schickt sie als RDMA-Write-Pakete an die Responder-QP. Das Ziel ist die eigene GID/MAC, also bleibt das Paket in der NIC (Loopback).
-4. Der Responder prüft `mal_rkey` gegen die MR und schreibt per DMA in den Host-Ring. Danach schickt er ein ACK.
-5. Nach dem ACK schreibt die Requester-Seite (nur bei signalisierten WQEs) einen CQE in die SQ-CQ.
-
-Dass ein CQE da ist, bedeutet also: Die Daten stehen im Host-Speicher, **und** die NIC braucht die Staging-Slots nicht mehr.
-
-### 5. `sq_poll`: Completions abräumen
-
-Die SQ-CQ wird gepollt wie die RX-CQ in `pkt_handler`. Ein CQE ist gültig, wenn sein Owner-Bit gleich `(sq_cq_ci >> LOG_SQ_DEPTH) & 1` ist. Für jeden gültigen CQE:
-
-1. **Fehler?** Opcode `>= 0xd` (Requester- oder Responder-Fehler) zählt `sq_errors++`. Nach einem Fehler geht die QP in den Zustand ERR, und alle weiteren WQEs scheitern ebenfalls.
-2. **`wqe_counter`** (16 Bit) ist der Index des abgeschlossenen WQE. `sq_ci += (uint16_t)(wc + 1 - (uint16_t)sq_ci)` macht daraus den 32-Bit-Zähler, auch über den 16-Bit-Überlauf hinweg.
-3. **`mal_acked = sq_rec_end[wc & 63]`**: Die Staging-Slots bis dahin sind wieder frei.
-4. `sq_cq_ci++`.
-
-Am Ende wird die CQ-Doorbell (`flexio_dev_dbr_cq_set_ci`) einmal gesetzt, damit die NIC die CQE-Slots wiederverwenden darf.
-
-Die CQ hat so viele Einträge wie die SQ (64). Da höchstens 64 WQEs offen sind, kann sie nicht überlaufen.
-
-## Host: `mal_consumer`
-
-Der Thread läuft in einer Endlosschleife über alle 176 Ringe und hält pro EU einen Lesezähler `ci[eu]`:
+**Die NIC kopiert** (Hardware):
 
 ```c
-r        = &ring[ci & 1023];
-expected = ci + 1;
-seq      = atomic_load_acquire(&r->seq);
+arm_ring[...]   = stage[...];           // 7. Flow zum Arm kopieren
+sq_cq_ring[...] = "fertig";             // 8. Quittung schreiben
 ```
 
-| Fall | Bedeutung | Reaktion |
+**Der Arm liest** (`mal_consumer`):
+
+```c
+r = arm_ring[ci & 1023];                // 9. nächsten Platz ansehen
+
+if (r.seq == ci + 1) {                  // 10. richtige Nummer? Dann neu
+    handle_malicious(r);
+    ci++;
+}
+```
+
+Die Quittung aus Schritt 8 liest die DPA erst beim nächsten bösartigen Flow, wieder in Schritt 1.
+
+## Die drei Zähler
+
+| Zähler | Liegt auf | Bedeutung |
 |---|---|---|
-| `seq == expected` | neuer Record | `handle_malicious(r)`, `ci++` |
-| `seq == 0` | Slot wurde nie beschrieben | weiter zur nächsten EU |
-| `seq < expected` | Record aus der vorigen Runde, der neue ist noch nicht da | weiter zur nächsten EU |
-| `seq > expected` | die DPA hat den Ring mindestens einmal überrundet | `mal_lost += seq - expected`, `ci` springt nach, Record wird verarbeitet |
+| `mal_pi` | DPA | so viele Flows hat die DPA verschickt |
+| `mal_ci` | DPA | so viele hat die NIC bestätigt |
+| `ci[eu]` | Arm | so viele hat der Arm gelesen |
 
-Der Vergleich `(int32_t)(seq - expected) < 0` rechnet korrekt über den 32-Bit-Überlauf von `seq`.
+Die Zähler laufen immer weiter. Erst `& 255` oder `& 1023` macht daraus einen Platz im Ring. Nach dem letzten Platz geht es wieder bei 0 los:
 
-Die DPA erfährt **nicht**, wie weit der Host gelesen hat. Ihr einziger Gegendruck ist der Staging-Ring (`mal_acked`). Ist der Host zu langsam, überschreibt die NIC ungelesene Slots. Das sieht man dann in `lost`. Weil der Consumer ununterbrochen pollt (ein Arm-Kern ist voll ausgelastet), sollte das kaum vorkommen.
+| Flow | Platz auf der DPA (`& 255`) | Platz auf dem Arm (`& 1023`) | `seq` |
+|---|---|---|---|
+| 44 | 44 | 44 | 45 |
+| 256 | 0 | 256 | 257 |
+| 300 | 44 | 300 | 301 |
+| 1024 | 0 | 0 | 1025 |
 
-`handle_malicious` schreibt jeden Flow als eine Zeile auf **stdout**:
+Die DPA muss einen Flow nur bis zur Quittung aufheben, deshalb reichen 256 Plätze. Der größere Arm-Ring ist ein Puffer, falls der Arm kurz nicht hinterherkommt.
 
-```
-MAL eu=17 score=812 10.0.0.5:51234 <-> 10.0.0.9:22 proto=6 pkts=8 bytes=1240 len=[60,412] iat=[3,950,210] rst=0 psh=4 fin=0 urg=0
-```
+## Beispiel mit kleinen Ringen
 
-Die Statistik geht weiterhin auf **stderr**, so lassen sich beide getrennt umleiten (`./huginn > flows.log`).
+Hier hat die DPA nur 4 Plätze und der Arm 8.
 
-## Statistik
+1. **A, B, C und D kommen** (Nummern 0 bis 3). Der Staging-Ring ist voll: `mal_pi = 4`, `mal_ci = 0`.
 
-`collect_stats` summiert zusätzlich `mal_dropped` und `sq_errors` über alle EUs. Die Ausgabe auf stderr zeigt:
+   ```
+   DPA: [A] [B] [C] [D]
+   ```
 
-```
-rdma to host: <Flows/s> flows/s, lost: <n>, dropped: <n>, rdma errors: <n>
-```
+2. **Die NIC hat A und B kopiert** und für beide eine Quittung geschrieben.
 
-| Wert | Quelle | Bedeutung |
+   ```
+   Arm: [A, seq 1] [B, seq 2] [ ] [ ] [ ] [ ] [ ] [ ]
+   ```
+
+3. **Der Arm liest.** In Platz 0 erwartet er `seq = 1`, in Platz 1 `seq = 2`. Beides stimmt. In Platz 2 erwartet er 3, findet aber 0, also ist dort noch nichts angekommen.
+
+4. **E kommt** (Nummer 4). Die DPA liest die zwei Quittungen, `mal_ci` wird 2. Belegt sind noch 4 - 2 = 2 Plätze, also darf E auf Platz 0 (Rest von 4 / 4). Auf dem Arm kommt E in Platz 4 (Rest von 4 / 8). A wird auf der DPA überschrieben, liegt aber schon auf dem Arm.
+
+   ```
+   DPA: [E] [B] [C] [D]
+   ```
+
+5. **I kommt später** (Nummer 8) und landet auf dem Arm wieder in Platz 0. Dort liegt noch A mit `seq = 1`. Der Arm erwartet jetzt `seq = 9` und erkennt daran, ob I schon da ist.
+
+## Woran erkennt man neue Einträge?
+
+Ein RDMA Write gibt dem Empfänger nicht Bescheid. Beide Seiten müssen deshalb selbst nachsehen.
+
+**Der Arm** vergleicht `seq` mit der erwarteten Nummer `ci + 1`:
+
+| `seq` ist | Bedeutung | Reaktion |
 |---|---|---|
-| `rdma to host` | `mal_received` (Host) | Flows pro Sekunde, die beim Host angekommen sind |
-| `lost` | `mal_lost` (Host) | vom Host zu spät gelesen, schon überschrieben |
-| `dropped` | `mal_dropped` (DPA) | Staging-Ring war voll, Flow wurde nie gesendet |
-| `rdma errors` | `sq_errors` (DPA) | Fehler-CQEs. Ist der Wert > 0, ist die QP kaputt |
+| gleich | neuer Flow | verarbeiten |
+| 0 | Platz wurde nie beschrieben | nächste EU |
+| kleiner | alter Flow aus der vorigen Runde | nächste EU |
+| größer | die DPA hat den Arm überholt | `mal_lost` erhöhen, aufholen, verarbeiten |
+
+Das „plus 1“ ist nötig, weil der Ring anfangs mit Nullen gefüllt ist. So heißt 0 eindeutig „leer“.
+
+**Die DPA** erkennt neue Quittungen am Owner-Bit. Die NIC wechselt es in jeder Runde: erst 0, dann 1, dann wieder 0. In welcher Runde die DPA ist, ergibt sich aus `mal_ci / 256`.
+
+## Was übertragen wird
+
+Pro Flow 92 Byte (`struct malicious_flow_record`):
+
+| Byte | Feld | Inhalt |
+|---|---|---|
+| 0–79 | `f` | Kopie des ganzen `struct flow` |
+| 80–81 | `score` | Bewertung, derzeit fest 1 |
+| 82–83 | `eu` | welche EU gemeldet hat |
+| 84–87 | `ts` | Zeitpunkt der Meldung |
+| 88–91 | `seq` | Flow-Nummer plus 1 |
+
+Die Kopie in den Staging-Ring ist nötig, weil die NIC erst später liest. Bis dahin kann sich der Eintrag in der Flow-Tabelle schon geändert haben.
+
+**Ein Auftrag** (WQE, 64 Byte) besteht aus vier Teilen zu je 16 Byte:
+
+| Teil | Inhalt |
+|---|---|
+| 0 | Art (`RDMA_WRITE`), Auftragsnummer, Verbindung, „Quittung immer“ |
+| 1 | Ziel: Adresse im Arm-Ring und `mal_rkey` |
+| 2 | Quelle: Adresse im Staging-Ring, `mal_lkey`, Länge 92 |
+| 3 | unbenutzt |
+
+**Aus einer Quittung** (CQE, 64 Byte) liest die DPA nur das Owner-Bit und den Opcode. Ein Opcode ab `0xd` bedeutet Fehler.
+
+## Wenn es zu schnell geht
+
+| Problem | Folge | Zähler |
+|---|---|---|
+| NIC zu langsam | Staging-Ring voll, die DPA verwirft neue Flows | `mal_dropped` |
+| Arm zu langsam | ungelesene Flows werden überschrieben | `mal_lost` |
+| Übertragung schlägt fehl | Flow kommt nicht an | `sq_errors` |
+
+Die DPA erfährt nie, wie weit der Arm gelesen hat. Das ist Absicht, denn sie soll nicht auf den Arm warten.
+
+`mal_dropped` und `sq_errors` werden von `collect_stats` eingesammelt, aber derzeit nicht ausgegeben.
+
+## Aufbau beim Start
+
+**Einmal** (`rdma_env_init`):
+
+- Speicher für alle 176 Arm-Ringe anlegen, mit 0 füllen und für RDMA freigeben (`ibv_reg_mr`). Das liefert `mal_rkey`.
+- Eigene Netzwerkadressen (GID und MAC) abfragen.
+
+**Pro EU** (`setup_malicious`):
+
+- Send Queue, Completion Queue und Staging-Ring im DPA-Speicher anlegen. Der Schlüssel für den Staging-Ring ist `mal_lkey`.
+- Zwei Queue Pairs anlegen und verbinden: `dqp` sendet, `rqp` empfängt. Sie sind die beiden Enden einer Verbindung, ähnlich wie zwei Sockets.
+- Adressen und Schlüssel in `pkt_ctx` eintragen. `create_handler` kopiert die Struktur danach auf die DPA.
+
+## Hintergrund
+
+**Warum RDMA und kein FlexIO Window?** Bei einem Window kopiert die DPA selbst und muss dabei warten. Gemessen wurden rund 0,3 GB/s gegenüber 9,6 GB/s mit RDMA (BlueField-3, 1 MiB DPA → Arm, siehe `VeloxFlowTests/micro_benchmarks/performance/dpamem_bench/RESULTS.md`). Der RDMA-Wert gilt für Lesen durch den Arm. Ein von der DPA beauftragter Write ist noch nicht gemessen.
+
+**Warum ein Auftrag pro Flow?** Die erste Fassung fasste mehrere Flows zu einem Auftrag zusammen und ließ nur etwa jeden 16. Auftrag quittieren. Das spart Aufträge und Quittungen, brauchte aber sechs Zähler statt zwei auf der DPA. Wie viele Zyklen das Zusammenfassen spart, ist nicht gemessen.
+
+**Warum die eigenen Adressen als Ziel?** `dqp` und `rqp` liegen auf derselben NIC, die Daten verlassen sie also nie (Loopback). Mit `fl = 1` oder einer MAC von 0 wurde im dpamem-Benchmark kein Auftrag je fertig. `GID_INDEX` muss auf die link-local GID zeigen, sonst stimmt die daraus abgeleitete MAC nicht.
+
+**Warum ist `rqp` keine ibv-QP auf dem Arm?** Ab EU 32 schlug `ibv_create_qp` mit `ENOMEM` fehl, vermutlich weil jede Arm-QP mit Send Queue eine eigene Doorbell-Seite braucht. Die FlexIO-QP kommt ohne aus. Bei einem RDMA Write braucht der Empfänger ohnehin keine Queue.
 
 ## Parameter
 
 | Konstante | Wert | Wirkung |
 |---|---|---|
-| `LOG_MAL_RING` | 10 | 1024 Records pro EU, je ein Ring im DPA- und im Host-Speicher |
-| `LOG_SQ_DEPTH` | 6 | 64 WQEs pro SQ, 64 CQEs pro SQ-CQ |
-| `SIG_EVERY` | 16 | jeder 16. WQE erzeugt einen CQE. Muss eine Zweierpotenz und deutlich kleiner als `SQ_DEPTH` sein |
+| `LOG_SQ_DEPTH` | 8 | 256 Plätze in den drei DPA-Ringen. Darf nicht größer sein als `LOG_MAL_RING` |
+| `LOG_MAL_RING` | 10 | 1024 Plätze im Arm-Ring |
 | `GID_INDEX` | 0 | Index der link-local GID von `mlx5_2` |
 
-Speicherbedarf bei 176 EUs:
-
-| | pro EU | gesamt |
+| Speicherbedarf | pro EU | 176 EUs |
 |---|---|---|
-| Staging-Ring (DPA) | 128 KiB | 22 MiB |
-| Host-Ring (Arm) | 128 KiB | 22 MiB |
-| SQ + SQ-CQ (DPA) | 4 KiB + 4 KiB | 1,4 MiB |
+| Staging-Ring (DPA) | 23 KiB | 4,0 MiB |
+| Send Queue und Completion Queue (DPA) | 32 KiB | 5,5 MiB |
+| Arm-Ring (Arm) | 92 KiB | 15,8 MiB |
 
-## Annahmen und Grenzen
+## Grenzen
 
-- **`seq` kommt zuletzt an.** Der Host liest den Record, sobald `seq` stimmt, und nimmt an, dass die übrigen 124 Byte dann auch schon da sind. Ohne PCIe Relaxed Ordering schreibt die NIC einen RDMA Write der Reihe nach, in der Praxis trifft das zu. Die RDMA-Spezifikation garantiert es aber nicht. Eine strikte Variante wäre `RDMA_WRITE_IMM`: Der Host bekommt pro Write einen CQE, nach dem die Daten sicher vollständig sind. Dafür braucht der Responder eine RQ und der Host eine CQ zum Pollen.
-- **Flush nur, wenn Pakete kommen.** `mal_flush` läuft am Ende von `pkt_handler`, und der Handler startet nur, wenn ein Paket in der RX-CQ landet. Kommt nach einem malicious Flow kein Paket mehr auf derselben EU an, bleibt der Record im Staging-Ring liegen, bis das nächste Paket kommt.
-- **Eine zweite CQ am Thread.** Die SQ-CQ hängt am selben DPA-Thread wie die RX-CQ, ist aber nie gearmt und löst deshalb nie aus. Das Anlegen funktioniert. Ob es im Betrieb Nebenwirkungen hat, ist ungeprüft.
-- **Fehler sind endgültig.** Nach einem Fehler-CQE steht die QP in ERR. Es gibt keine Wiederherstellung, `rdma errors` zählt dann nur noch hoch.
+- **Reihenfolge:** Der Arm nimmt an, dass `seq` als letztes Feld auch zuletzt ankommt. Normalerweise stimmt das, RDMA garantiert es aber nicht.
+- **Überschreiben beim Lesen:** Der Arm liest direkt im Ring. Überholt ihn die DPA genau dabei, können alte und neue Daten gemischt sein.
+- **Mehrfachmeldungen:** Ein bösartiger Flow wird alle 8 Pakete erneut gemeldet. `mal_received` zählt also Meldungen, nicht verschiedene Flows.
+- **Fehler sind endgültig:** Nach einem Übertragungsfehler funktioniert die Verbindung dieser EU nicht mehr. Eine Wiederherstellung gibt es nicht.
+- **Gleiches Speicherlayout:** Arm und DPA übersetzen `common.h` mit verschiedenen Compilern. Dass beide dieselben Feldpositionen verwenden, prüft derzeit kein `_Static_assert`.
 
-## Stand (2026-11-22)
+## Stand (2026-12-13)
 
-- Host- und Device-Code kompilieren ohne Warnungen.
-- Alle 176 QP-Paare lassen sich anlegen und verbinden.
-- Ein Lauf bis zu den ersten Records ist noch nicht gelungen: `huginn` bricht vorher bei `mlx5dv_dr_rule_create` in `steer_flows` ab. Das passiert genauso mit dem unveränderten Stand ohne RDMA und hat mit diesem Code nichts zu tun. Ob die Writes ankommen (`rdma errors: 0`, `MAL`-Zeilen auf stdout), ist daher noch nicht auf der Hardware geprüft.
+- Die Logik in `kernel.c` ist mit nachgebildeten FlexIO-Funktionen und einer simulierten NIC getestet, auch mit vollem Ring, langsamem Arm, Zählerüberlauf und Übertragungsfehlern.
+- Mit `dpacc` ist diese Fassung noch nicht übersetzt und auf der BlueField noch nicht gelaufen.

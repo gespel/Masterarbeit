@@ -24,13 +24,12 @@
 #define FLOW_BUCKET_SIZE 8
 #define NUM_PCKGS_BEFORE_CLASSIFICATION 8
 
-#define LOG_MAL_RING   10
+#define LOG_MAL_RING   10 // malicious flow ring on the Arm, per EU
 #define MAL_RING_SIZE  (1u << LOG_MAL_RING)
 #define MAL_RING_MASK  (MAL_RING_SIZE - 1)
-#define LOG_SQ_DEPTH   6
+#define LOG_SQ_DEPTH   8 // slots in the SQ, its CQ and the staging ring, must be <= LOG_MAL_RING
 #define SQ_DEPTH       (1u << LOG_SQ_DEPTH)
 #define SQ_MASK        (SQ_DEPTH - 1)
-#define SIG_EVERY      16
 
 #define NN_FEATURES 14
 #define NN_THRESHOLD (1 << (NN_SHIFT - 1))
@@ -63,21 +62,16 @@ struct pkt_ctx {
 	uint64_t sq_ring;
 	uint64_t sq_cq_ring;
 	uint64_t sq_cq_dbr;
-	uint32_t sq_pi;
-	uint32_t sq_ci;
-	uint32_t sq_cq_ci;
+	uint32_t mal_pi; // flows sent to the Arm, flow n uses WQE n and CQE n
+	uint32_t mal_ci; // flows confirmed by the NIC
 	uint32_t mal_lkey;
 	uint32_t mal_rkey;
 	uint64_t mal_raddr;
 	uint64_t mal_stage;
-	uint64_t mal_pi;
-	uint64_t mal_posted;
-	uint64_t mal_acked;
 	uint64_t mal_dropped;
 	uint64_t sq_errors;
 	uint64_t expired;
 	uint64_t handler_calls;
-	uint64_t sq_rec_end[SQ_DEPTH];
 };
 
 struct stats {

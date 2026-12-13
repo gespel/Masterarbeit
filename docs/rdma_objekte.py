@@ -66,11 +66,11 @@ def label(x, y, n, text):
 # Spalten
 column(2, 38, "DPA", C_DPA)
 column(43, 50, "NIC", C_NIC)
-column(96, 32, "Host (Arm)", C_HOST)
+column(96, 32, "Arm", C_HOST)
 
 # DPA: Daten und Aufträge getrennt
-ring(6, 29, "Staging-Ring", "die Flow-Daten (128 B pro Flow)", C_DPA, "#cfe0f3", "Flow")
-ring(6, 8, "Send Queue der dqp", "nur Aufträge: „kopiere Slot k“", C_DPA, "#fde4c8", "WQE")
+ring(6, 29, "Staging-Ring", "die Flow-Daten (92 B pro Flow)", C_DPA, "#cfe0f3", "Flow")
+ring(6, 8, "Send Queue der dqp", "nur Aufträge, einer pro Flow", C_DPA, "#fde4c8", "WQE")
 
 # NIC: zwei QPs
 qp(48, 22, "dqp", "Sender", True)
@@ -81,7 +81,7 @@ ax.text(71, 6.5, "Für RDMA WRITE braucht nur der Sender eine Queue.", fontsize=
 	ha="center", style="italic")
 
 # Host
-ring(97, 22, "Host-Ring", "gleiches Layout wie Staging", C_HOST, "#cde8cd", "Flow")
+ring(97, 22, "Arm-Ring", "1024 Plätze (DPA: 256)", C_HOST, "#cde8cd", "Flow")
 
 # Pfeile
 arrow((36, 15), (54, 23.8), rad=0.2)
