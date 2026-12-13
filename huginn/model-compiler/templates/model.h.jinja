@@ -34,4 +34,7 @@ static void {{ model_function_prefix }}neural_network(const {{ model.data_type }
     {% for i in range(1, model.model_def.num_layers) -%}
     {{ model.data_type }} v{{i}}[NN_H{{i}}];
     {% endfor %}
+    {% for i in range(0, model.model_def.num_layers) -%}
+    layer({% if i == 0 %}input{% else %}v{{ i }}{% endif %}, w{{ i + 1 }}, b{{ i + 1 }}, {% if i == model.model_def.num_layers - 1 %}output{% else %}v{{ i + 1 }}{% endif %}, NN_H{{ i + 1 }}, NN_H{{ i }}, {% if i == model.model_def.num_layers - 1 %}0{% else %}1{% endif %});
+    {% endfor %}
 }

@@ -40,9 +40,9 @@ static void neural_network(const int16_t *input, int16_t *output) {
     int16_t v2[NN_H2];
     int16_t v3[NN_H3];
 
-    layer(input, w1, b1, v1, NN_H1, NN_H0, 1);
-    layer(v1, w2, b2, v2, NN_H2, NN_H1, 1);
-    layer(v2, w3, b3, v3, NN_H3, NN_H2, 1);
-    layer(v3, w4, b4, output, NN_H4, NN_H3, 0);
+    layer(input,w1, b1, v1,     NN_H1, NN_H0, 1);
+    layer(v1,   w2, b2, v2,     NN_H2, NN_H1, 1);
+    layer(v2,   w3, b3, v3,     NN_H3, NN_H2, 1);
+    layer(v3,   w4, b4, output, NN_H4, NN_H3, 0);
 
 }
