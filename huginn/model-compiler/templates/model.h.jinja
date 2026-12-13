@@ -1,5 +1,7 @@
 #include <stdint.h>
 
+#define {{ model_function_prefix }}NN_SHIFT {{ frac_bits }}
+
 static void {{ model_function_prefix }}layer(const {{ model.data_type }} *in, const {{ model.data_type }} *w, const {{ model.data_type }} *b, {{ model.data_type }} *out, int rows, int cols, int relu) {
     for (int r = 0; r < rows; r++) {
         int64_t acc = 0;
@@ -32,9 +34,9 @@ static void {{ model_function_prefix }}neural_network(const {{ model.data_type }
     static const {{ model.data_type }} b{{ i+1 }}[{{ model_function_prefix }}NN_H{{ i+1 }}] = { {%- for j in range(0, model.model_def.biases[i]|length) %}{{ model.model_def.biases[i][j] }}{% if j != model.model_def.biases[i]|length - 1%}, {% endif %}{% endfor %}};
     {% endfor %}
     {% for i in range(1, model.model_def.num_layers) -%}
-    {{ model.data_type }} v{{i}}[NN_H{{i}}];
+    {{ model.data_type }} v{{i}}[{{ model_function_prefix }}NN_H{{i}}];
     {% endfor %}
     {% for i in range(0, model.model_def.num_layers) -%}
-    layer({% if i == 0 %}input{% else %}v{{ i }}{% endif %}, w{{ i + 1 }}, b{{ i + 1 }}, {% if i == model.model_def.num_layers - 1 %}output{% else %}v{{ i + 1 }}{% endif %}, NN_H{{ i + 1 }}, NN_H{{ i }}, {% if i == model.model_def.num_layers - 1 %}0{% else %}1{% endif %});
+    {{ model_function_prefix }}layer({% if i == 0 %}input{% else %}v{{ i }}{% endif %}, w{{ i + 1 }}, b{{ i + 1 }}, {% if i == model.model_def.num_layers - 1 %}output{% else %}v{{ i + 1 }}{% endif %}, {{ model_function_prefix }}NN_H{{ i + 1 }}, {{ model_function_prefix }}NN_H{{ i }}, {% if i == model.model_def.num_layers - 1 %}0{% else %}1{% endif %});
     {% endfor %}
 }

@@ -113,8 +113,8 @@ class ModelCompiler:
         with open("templates/model.h.jinja", "r") as f:
             header_template = Template(f.read())
 
-        print(header_template.render(test="asd", model=model_json, model_function_prefix=self.model_function_prefix))
-
+        #print(header_template.render(test="asd", model=model_json, model_function_prefix=self.model_function_prefix))
+        return header_template.render(model=model_json, model_function_prefix=self.model_function_prefix, frac_bits=FRAC_BITS)   
     def compile_random_forest(self, model_json: dict) -> str:
         out = "#include <stdint.h>\n\n"
 
@@ -196,5 +196,5 @@ def main():
         elif model_json["type"] == "scikit_random_forest":
             c_code = model_compiler.compile_random_forest(model_json)
         #print(c_code)
-        #with open(args.output_path, "w") as g:
-        #    g.write(c_code)
+        with open(args.output_path, "w") as g:
+            g.write(c_code)
