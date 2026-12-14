@@ -30,11 +30,11 @@ static void flow_free(struct pkt_ctx *c, struct flow *f) {
 	f->state = FLOW_STATE_NEW;
 }
 
-static void sq_poll(struct pkt_ctx *c) {
+static void sq_cq_poll(struct pkt_ctx *c) { // aktualisieren c->mal_ci auf den Stand des remotes
 	struct flexio_dev_cqe64 *ring = (struct flexio_dev_cqe64 *)c->sq_cq_ring;
 	uint32_t old_ci = c->mal_ci;
 
-	while (flexio_dev_cqe_get_owner(&ring[c->mal_ci & SQ_MASK]) == ((c->mal_ci >> LOG_SQ_DEPTH) & 1)) {
+	while (flexio_dev_cqe_get_owner(&ring[c->mal_ci & SQ_MASK]) == ((c->mal_ci >> LOG_SQ_DEPTH) & 1)) { // iterieren über die CQ solange dort neue Elemente liegen
 		if (flexio_dev_cqe_get_opcode(&ring[c->mal_ci & SQ_MASK]) >= 0xd) {
 			c->sq_errors++;
 		}
@@ -46,7 +46,7 @@ static void sq_poll(struct pkt_ctx *c) {
 }
 
 static void mal_report(struct pkt_ctx *c, const struct flow *f, int16_t score) {
-	sq_poll(c);
+	sq_cq_poll(c);
 	if (c->mal_pi - c->mal_ci >= SQ_DEPTH) {
 		c->mal_dropped++;
 		return;

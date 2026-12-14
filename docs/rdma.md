@@ -7,7 +7,7 @@ Das Kopieren übernimmt die Netzwerkkarte (NIC) per **RDMA Write**. Die DPA erte
 | Datei | Wichtige Funktionen |
 |---|---|
 | [common.h](../huginn/src/common.h) | Konstanten, `struct pkt_ctx`, `struct malicious_flow_record` |
-| [kernel.c](../huginn/src/device/kernel.c) (DPA) | `mal_report`, `sq_poll` |
+| [kernel.c](../huginn/src/device/kernel.c) (DPA) | `mal_report`, `sq_cq_poll` |
 | [host.c](../huginn/src/host.c) (Arm) | `rdma_env_init`, `setup_malicious`, `mal_consumer` |
 
 ## Zusammenfassung
@@ -38,7 +38,7 @@ Der Code ist hier vereinfacht.
 **Die DPA verschickt** (`mal_report`):
 
 ```c
-sq_poll(c);                             // 1. Quittungen lesen, mal_ci erhöhen
+sq_cq_poll(c);                          // 1. Quittungen lesen, mal_ci erhöhen
 
 if (mal_pi - mal_ci >= 256) return;     // 2. kein Platz frei? Flow verwerfen
 

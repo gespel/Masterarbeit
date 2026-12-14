@@ -105,7 +105,7 @@ fbox(46, 88, 34, 13.5, "mal_flush()", [
 	"sq_post(mal_posted .. mal_pi)",
 	"  -> 1 WQE (2 bei Umbruch)",
 	"ring_db(sq_pi); mal_posted=mal_pi"], C_DPA)
-fbox(85, 88, 31, 13.5, "sq_poll()", [
+fbox(85, 88, 31, 13.5, "sq_cq_poll()", [
 	"aus mal_flush()/mal_report()",
 	"while owner(cqe) passt:",
 	"  sq_ci = wqe_counter + 1",
@@ -204,7 +204,7 @@ note(22.5, 37.4, "gleicher Offset wie im Staging-Ring", color=C_NIC, size=7.0)
 arrow((82, 46), (CX + 1.5 * CW, CY - 4.6), C_NIC, cs="angle,angleA=0,angleB=-90,rad=2")
 step(CX + 1.5 * CW + 2.3, 56.5, 8, C_NIC)
 note(CX + 1.5 * CW + 4.3, 56.5, "nur signalisierte WQEs", color=C_NIC, size=7.0)
-# 9 sq_poll liest CQE, schreibt sq_cq_dbr
+# 9 sq_cq_poll liest CQE, schreibt sq_cq_dbr
 arrow((CX + 0.5 * CW, CY + RH + 1.0), (92, 88), C_DPA, read=True)
 arrow((110, 88), (112.5, CY + RH + 3.0), C_DPA)
 step(97, 84.5, 9, C_DPA)
