@@ -80,8 +80,9 @@ int infer_flow(struct pkt_ctx *c, struct flow *f) {
 	int malicious = out[0] > NN_THRESHOLD;*/
 	int malicious = random_forest(in);
 	c->inferred++;
-	c->malicious += malicious;
+	
 	if (malicious) {
+		c->malicious += malicious;
 		//mal_report(c, f, out[0]);
 		mal_report(c, f, 1);
 		if (INSTANT_FLOW_FREE) {
