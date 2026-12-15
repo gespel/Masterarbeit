@@ -1,0 +1,81 @@
+\frametitle{TCP Connection}
+
+  \begin{minted}[fontsize=\tiny,escapeinside=??]{c}
+// Connect to server
+if ?\tikzmark{constart}?(connect(sock, (struct sockaddr *)&server_addr, ?\tikzmark{conlend}?
+      sizeof(server_addr)?\tikzmark{conend}?) < 0) {
+    printf("Connection failed\n");
+    return 1;
+}
+
+printf("Connected to server\n");
+
+// Send data to server
+message = "Hello, Server!";
+message_len = strlen(message);
+
+if ?\tikzmark{sendstart}?(send(sock, message, message_len, 0)?\tikzmark{sendend}? < 0) {
+    printf("Send failed\n");
+    return 1;
+}
+
+printf("Data sent: %s\n", message);
+
+// Close the socket
+?\tikzmark{closestart}?close(sock)?\tikzmark{closeend}?;
+\end{minted}
+\begin{tikzpicture}[node distance=2cm,auto,>=stealth',remember picture, overlay]
+\begin{scope}[scale=0.70, transform shape, shift={(19,9)}]
+    \node[] (server) {server};
+    \node[left = of server] (client) {client};
+    \node[below of=server, node distance=9.5cm] (server-ground) {};
+    \node[below of=client, node distance=9.5cm] (client-ground) {};
+    %
+    \draw (client) -- (client-ground);
+    \draw (server) -- (server-ground);
+    \msgs{syn-client}{client}{server}{SEQ=123}{SYN}{left}
+    \msgs{syn-server}{syn-client-end}{client}{SEQ=321\\ACK=124}{SYN,ACK}{right}
+    \msgs{synack-client}{syn-server-end}{server}{SEQ=124\\ACK=322}{ACK}{left}
+    \coordinate (connest-client) at ([yshift=-0.5cm]synack-client-start.south);
+    \draw [dotted](connest-client) -- node[anchor=north]
+    {\textcolor{black!50}{\tiny{established}}} (server |- connest-client);
+    \coordinate (data-start) at ([yshift=-0.2cm]connest-client.south);
+
+    \msgs{write-client}{data-start}{server}{SEQ=125}{DATA}{left}
+    \msgs{write-server}{write-client-end}{client}{SEQ=322\\ACK=126}{ACK}{right}
+
+    \coordinate (datasent-client) at ([yshift=-0.2cm]write-server-end.south);
+    \draw [dotted](datasent-client) -- node[anchor=north]
+    {\textcolor{black!50}{\tiny{data sent}}} (server |- datasent-client);
+    \coordinate (fin-start) at ([yshift=-0.2cm]datasent-client.south);
+
+    \msgs{fin-client}{fin-start}{server}{SEQ=126\\ACK=323}{FIN,ACK}{left}
+    \msgs{fin-server}{fin-client-end}{client}{SEQ=323\\ACK=127}{ACK}{right}
+    \coordinate (fin-server-start-shifted) at ([yshift=-0.5cm]fin-server-start.south);
+    \msgs{finack-server}{fin-server-start-shifted}{client}{SEQ=127\\ACK=324}{FIN,ACK}{right}
+    \msgs{finack-client}{finack-server-end}{server}{SEQ=324\\ACK=128}{ACK}{left}
+
+    \coordinate (connfin-client) at ([yshift=-0.2cm]finack-client-end.south);
+    \draw [dotted](connfin-client) -- node[anchor=north]
+    {\textcolor{black!50}{\tiny{connection closed}}} (client |- connfin-client);
+    \end{scope}
+
+  \node[draw=red, rounded corners, fit={([yshift=4pt]pic cs:constart)
+  ([yshift=-6pt]pic cs:conlend)}, visible on=<2>] (con-rect) {};
+  \node[draw=red, rounded corners, fit={([yshift=6pt]syn-client-text.west)
+  ($(syn-server-text.east) + (0,-0.9)$)}, visible on=<2>] (syn-rect-pic) {};
+  \draw[overlay, ->, line width=1pt, red, visible on=<2>] (con-rect.east) -- (syn-rect-pic.west);
+
+  \node[draw=red, rounded corners, fit={([yshift=4pt]pic cs:sendstart)
+  ([yshift=-0pt]pic cs:sendend)}, visible on=<3>] (send-rect) {};
+  \node[draw=red, rounded corners, fit={([yshift=6pt]write-client-text.west)
+  ($(write-server-text.east) + (0,-0.5)$)}, visible on=<3>] (send-rect-pic) {};
+  \draw[overlay, ->, line width=1pt, red, visible on=<3>] (send-rect.east) -- (send-rect-pic.west);
+
+  \node[draw=red, rounded corners, fit={([yshift=4pt]pic cs:closestart)
+  ([yshift=-0pt]pic cs:closeend)}, visible on=<4>] (close-rect) {};
+  \node[draw=red, rounded corners, fit={([yshift=6pt]fin-client-text.west)
+  ($(finack-server-text.east) + (0,-0.9)$)}, visible on=<4>] (close-rect-pic) {};
+  \draw[overlay, ->, line width=1pt, red, visible on=<4>] (close-rect.east) -- (close-rect-pic.west);
+
+\end{tikzpicture}

@@ -1,0 +1,14 @@
+default:
+  image: registry.gitlab.com/islandoftex/images/texlive:latest
+
+stages:
+  - build
+
+build:
+  stage: build
+  script:
+    - make clean
+    - make all
+  artifacts:
+    paths:
+     - ./slides.pdf

@@ -1,0 +1,370 @@
+%!TeX program = lualatex
+%!LW recipe=latexmk (lualatex)
+\documentclass[11pt,german,table,dvipsnames,aspectratio=169]{beamer} %handout
+\usetheme{awesome}
+\usepackage{listings}
+\usepackage{minted}
+\usepackage{adjustbox}
+\usepackage[absolute, overlay]{textpos}
+\usepackage{pgfgantt}
+\usepackage{siunitx}  
+\usepackage{tabularx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{minted}
+\usepackage{tikz}
+\usepackage{etex}
+\usepackage{caption}
+\usetikzlibrary{arrows,shadows,positioning,tikzmark,decorations.pathreplacing,calc}
+\usepackage{fontawesome5}
+
+
+\DeclareCaptionStyle{mystyle}
+  {format=hang,%
+    justification=raggedleft,
+  }% all captions are left aligned
+
+% This command tries to place the cite at the bottom right corner of the image.
+% Sometimes it fails and you need to manually adjust the position with argument
+% 5 and 6.
+% It takes 3 mandotory arguments and 3 optional arguments:
+% 1: the path to the image
+% 2: the width of the image
+% 3: the caption
+% 4: the options for the includegraphics command like trim or clip
+% 5: the distance between the image and the caption (default 20pt)
+% 6: the distance between the caption and the bottom of the image given in
+%    baselineskips (default 0.9)
+\NewDocumentCommand{\imagewithcite} {m m m O{} O{20pt} O{0.9} }{
+\begin{figure}
+  \centering
+  \includegraphics[ #4, width=#2\textwidth]{#1}
+  \ifdefined \captionlen \else
+  \newlength{\captionlen}
+  \fi
+  \setlength{\captionlen}{\dimexpr(#2\textwidth+#5)}
+  \captionsetup{style=mystyle}
+  \captionsetup{width=\the\captionlen,skip=-#6\baselineskip}
+  \caption*{#3}
+\end{figure}}
+
+%\setbeameroption{show only notes}
+\setbeameroption{hide notes}
+%\setbeameroption{show notes on second screen=right}
+%\setbeameroption{show notes on second screen=right}
+
+%%% set up literature
+\addbibresource{slides.bib}
+
+\title[Masterarbeit Heimbrodt]{Zwischenvortrag: IDS-Architektur Entwurf auf der Bluefield-3}
+\subtitle{Masterarbeit}
+\author[S. Heimbrodt]{Sten Heimbrodt}
+\institute{Institute of Computer Science}
+\uni{University of Potsdam}
+\email{heimbrodt@uni-potsdam.de}
+\location{Potsdam}
+\date{\today}
+
+%\background{./images/ub4.png}
+%% Use background with smaller logo
+\background{./images/ub4-small-logo.png}
+
+\begin{document}
+
+\frame[plain]{\titlepage}
+
+\section<handout:0>{Bluefield and SmartNICs}
+\begin{frame}<handout:0>
+  \frametitle{Agenda}
+  \tableofcontents[current, currentsubsection, hidesubsections]
+\end{frame}
+\begin{frame}{SmartNICs}
+    \begin{itemize}
+        \item Sollen Konzepte klassischer Netzwerkkarten erweitern
+            \begin{itemize}
+                \item Fokus auf Rechenzentren 
+                \item Skalierbarkeit (im Sinne der Hardware)
+                \item Extrem hohe Datenraten
+            \end{itemize}
+        \item Typische Funktionen sind vielseitig
+        \begin{itemize}
+            \item stateless Offloads
+            \item Virtualisierung
+            \item Tunneling
+            \item Flow-Verarbeitung
+        \end{itemize}
+        \item Verwenden meist System-on-a-Chip Architekturen
+        \item FPGA-Varianten sowie ASICs sind üblich 
+    \end{itemize}
+\end{frame}
+\begin{frame}{Bluefield}
+    Die Nvidia/Mellanox-Antwort auf SmartNICs
+    \begin{figure}[htpb]
+        \centering
+        \includegraphics[width=0.7\linewidth]{bf3.png}
+        %\caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
+    \end{figure}
+    \let\thefootnote\relax\footnotetext{\tiny https://resources.nvidia.com/en-us-accelerated-networking-resource-library/datasheet-nvidia-bluefield}
+    
+\end{frame}
+\begin{frame}{My Figures}
+    This is my own figure so I don't need to provide sources!
+    \begin{center}
+        \includegraphics[width=0.55\linewidth]{images/results.png}
+    \end{center}
+\end{frame}
+\begin{frame}{My Figures}
+    \begin{figure}[htpb]
+        \centering
+        \includegraphics[width=0.55\linewidth]{images/results.png}
+        \caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
+    \end{figure}
+\end{frame}
+\begin{frame}{Not My Figures}
+    Always provide sources if it is not your figure!
+    \begin{center}
+        \includegraphics[width=0.5\linewidth]{images/spectre.jpeg}\end{center}
+        \let\thefootnote\relax\footnotetext{\tiny https://www.itnetworkeng.org/tls-1-2-handshake/}
+\end{frame}
+\begin{frame}{Not My Figures}
+    If you do not like footnotes use the cite command.
+    \begin{figure}[h]
+        \centering
+        \imagewithcite{./images/spectre.jpeg}{.50}{\cite{abu-ghazaleh}}
+    \end{figure}
+\end{frame}
+\begin{frame}[fragile]{Source Code}
+For Source code use either: 
+\begin{itemize}
+    \item verbatim
+    \item lstlisting
+    \item minted
+\end{itemize}
+\vfill
+Don't forget to set the \textbf{fragile} frame option!
+\vfill
+  \begin{minted}{c}
+#include <stdio.h>
+#include <stdlib.h>
+int main(int argc, char** argv){
+    printf("Hello World!");
+    exit(0);
+}
+\end{minted}
+            \note[item]{test}
+\end{frame}
+\begin{frame}{Notes}
+Notes can be include for presentations:
+    \begin{itemize}
+        \item the pdf presenter needs to support notes
+        \item pympress or pdfpc support it
+        \item to activate notes include the following:\\ \texttt{\textbackslash setbeameroption\{show notes on second screen=right\}}
+        \item use \texttt{\textbackslash note\{my note\}} to add notes
+            \note[item]{test}
+    \end{itemize}
+\end{frame}
+
+\begin{frame}{Animation}
+\begin{columns}
+\begin{column}{0.5\textwidth}
+\begin{itemize}
+    \item a
+    \item b
+    \pause 
+    \item<2> c
+    \item d
+    \pause
+\end{itemize}
+\end{column}
+\begin{column}{0.5\textwidth}
+\includegraphics[width=0.8\textwidth]{images/results.png}
+\end{column}
+\end{columns}    
+\end{frame}
+\begin{frame}{Blocks}
+            \note[item]{test}
+    \begin{block}{Block}
+        This is a normal block.
+    \end{block}
+    \begin{exampleblock}{Example Block}
+        This is an example block.
+    \end{exampleblock}
+    \begin{alertblock}{Alert Block}
+        This is an alert block!
+    \end{alertblock}
+\end{frame}
+\begin{frame}{References}
+            \note[item]{test}
+    \begin{itemize}
+        \item include all used sources
+        \item make sure that the following informations are included:
+            \begin{itemize}
+                \item author
+                \item title
+                \item publication date
+                \item journal (for papers)
+                \item publisher 
+                \item url (for websites)
+                \item access date (for websites)
+            \end{itemize}
+    \end{itemize}
+\end{frame}
+
+
+\section<handout:0>{Tikz \& Agenda mit Bild}
+\begin{frame}<handout:0>[plain]
+  \frametitle{Agenda}
+  \tableofcontents[current, currentsubsection]
+  \begin{tikzpicture}[remember picture, overlay]
+    \clip (current page.south east)
+      -- (current page.north east)
+      -- ++(-5.5, 0)
+      -- ++(-3, -\paperheight)
+      -- cycle;
+
+    \node[
+      anchor=south east,
+      inner sep=0,
+      outer sep=0
+    ] at (current page.south east) {
+      \includegraphics[height=\paperheight,trim={0 0 50px 0},clip]{./images/homework.png}
+    };
+
+  \end{tikzpicture}
+\end{frame}
+
+\newcommand{\msgs}[6]{%
+    \coordinate (#1-start) at ([yshift=-0.5cm]#2.south);
+    \ifthenelse{\equal{#6}{left}}{%
+      \node[font={\small},left of=#1-start, node distance=.5em, align=right,
+      anchor=east] (#1-text) {#4};%
+    }{%
+      \node[font={\small},right of=#1-start, node distance=.5em, align=left,
+      anchor=west] (#1-text) {#4};%
+    }
+    % \node[left of=#1-start, node distance=.5em, align=right,
+    % anchor=east]{#4};
+    \coordinate (#1-end) at ([yshift=-1.0em] #3.south |- #1-start);
+    \draw[->] (#1-start) -- node[anchor=south] {\small{\texttt{#5}}}
+    (#1-end);
+  }
+
+\begin{frame}[fragile]{TCP Connection}
+
+  \begin{minted}[fontsize=\tiny,escapeinside=??]{c}
+// Connect to server
+if ?\tikzmark{constart}?(connect(sock, (struct sockaddr *)&server_addr, ?\tikzmark{conlend}?
+      sizeof(server_addr)?\tikzmark{conend}?) < 0) {
+    printf("Connection failed\n");
+    return 1;
+}
+
+printf("Connected to server\n");
+
+// Send data to server
+message = "Hello, Server!";
+message_len = strlen(message);
+
+if ?\tikzmark{sendstart}?(send(sock, message, message_len, 0)?\tikzmark{sendend}? < 0) {
+    printf("Send failed\n");
+    return 1;
+}
+
+printf("Data sent: %s\n", message);
+
+// Close the socket
+?\tikzmark{closestart}?close(sock)?\tikzmark{closeend}?;
+\end{minted}
+\begin{tikzpicture}[node distance=2cm,auto,>=stealth',remember picture, overlay]
+\begin{scope}[scale=0.70, transform shape, shift={(19,9)}]
+    \node[] (server) {server};
+    \node[left = of server] (client) {client};
+    \node[below of=server, node distance=9.5cm] (server-ground) {};
+    \node[below of=client, node distance=9.5cm] (client-ground) {};
+    %
+    \draw (client) -- (client-ground);
+    \draw (server) -- (server-ground);
+    \msgs{syn-client}{client}{server}{SEQ=123}{SYN}{left}
+    \msgs{syn-server}{syn-client-end}{client}{SEQ=321\\ACK=124}{SYN,ACK}{right}
+    \msgs{synack-client}{syn-server-end}{server}{SEQ=124\\ACK=322}{ACK}{left}
+    \coordinate (connest-client) at ([yshift=-0.5cm]synack-client-start.south);
+    \draw [dotted](connest-client) -- node[anchor=north]
+    {\textcolor{black!50}{\tiny{established}}} (server |- connest-client);
+    \coordinate (data-start) at ([yshift=-0.2cm]connest-client.south);
+
+    \msgs{write-client}{data-start}{server}{SEQ=125}{DATA}{left}
+    \msgs{write-server}{write-client-end}{client}{SEQ=322\\ACK=126}{ACK}{right}
+
+    \coordinate (datasent-client) at ([yshift=-0.2cm]write-server-end.south);
+    \draw [dotted](datasent-client) -- node[anchor=north]
+    {\textcolor{black!50}{\tiny{data sent}}} (server |- datasent-client);
+    \coordinate (fin-start) at ([yshift=-0.2cm]datasent-client.south);
+
+    \msgs{fin-client}{fin-start}{server}{SEQ=126\\ACK=323}{FIN,ACK}{left}
+    \msgs{fin-server}{fin-client-end}{client}{SEQ=323\\ACK=127}{ACK}{right}
+    \coordinate (fin-server-start-shifted) at ([yshift=-0.5cm]fin-server-start.south);
+    \msgs{finack-server}{fin-server-start-shifted}{client}{SEQ=127\\ACK=324}{FIN,ACK}{right}
+    \msgs{finack-client}{finack-server-end}{server}{SEQ=324\\ACK=128}{ACK}{left}
+    
+    \coordinate (connfin-client) at ([yshift=-0.2cm]finack-client-end.south);
+    \draw [dotted](connfin-client) -- node[anchor=north]
+    {\textcolor{black!50}{\tiny{connection closed}}} (client |- connfin-client);
+    \end{scope}
+
+  \node[draw=red, rounded corners, fit={([yshift=4pt]pic cs:constart)
+  ([yshift=-6pt]pic cs:conlend)}, visible on=<2>] (con-rect) {};
+  \node[draw=red, rounded corners, fit={([yshift=6pt]syn-client-text.west)
+  ($(syn-server-text.east) + (0,-0.9)$)}, visible on=<2>] (syn-rect-pic) {};
+  \draw[overlay, ->, line width=1pt, red, visible on=<2>] (con-rect.east) -- (syn-rect-pic.west);
+
+  \node[draw=red, rounded corners, fit={([yshift=4pt]pic cs:sendstart)
+  ([yshift=-0pt]pic cs:sendend)}, visible on=<3>] (send-rect) {};
+  \node[draw=red, rounded corners, fit={([yshift=6pt]write-client-text.west)
+  ($(write-server-text.east) + (0,-0.5)$)}, visible on=<3>] (send-rect-pic) {};
+  \draw[overlay, ->, line width=1pt, red, visible on=<3>] (send-rect.east) -- (send-rect-pic.west);
+
+  \node[draw=red, rounded corners, fit={([yshift=4pt]pic cs:closestart)
+  ([yshift=-0pt]pic cs:closeend)}, visible on=<4>] (close-rect) {};
+  \node[draw=red, rounded corners, fit={([yshift=6pt]fin-client-text.west)
+  ($(finack-server-text.east) + (0,-0.9)$)}, visible on=<4>] (close-rect-pic) {};
+  \draw[overlay, ->, line width=1pt, red, visible on=<4>] (close-rect.east) -- (close-rect-pic.west);
+
+\end{tikzpicture}
+\end{frame}
+
+
+	{\setbeamercolor{background canvas}{bg=accent}
+	\begin{frame}[b, noframenumbering]
+		\color{white}
+    \Huge \vfill 
+    \hspace*{0cm}\begin{minipage}{\textwidth}\scshape 
+    Vielen Dank für die\\ 
+    Aufmerksamkeit
+    \end{minipage} \vfill\vfill
+		\thispagestyle{navigation@titlepage}
+		\Large\textbf{\insertauthor}
+		\vskip0.5em
+		\scriptsize\insertlocation,~\insertdate
+		\hfill
+		\insertemail
+	\end{frame}}
+
+\cleardoublepage
+\backupbegin
+\pagenumbering{arabic}
+\begin{frame}[allowframebreaks]{References}
+\nocite{*}
+\printbibliography
+    %{\scriptsize \bibliography{slides}}
+%\bibliographystyle{plain}
+\end{frame}
+\begin{frame}{Backup Slide}
+    Include backup slides with additional information for possible questions or if too much time is left. 
+
+\end{frame}
+\backupend
+
+
+\end{document}
+
+
