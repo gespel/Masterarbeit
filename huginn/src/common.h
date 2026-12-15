@@ -43,6 +43,11 @@ typedef enum FlowState {
 	FLOW_STATE_INFERRED = 3,
 } FlowState;
 
+typedef enum InferenceType {
+	BINARY_MLP = 0,
+	RANDOM_FOREST = 1,
+} InferenceType;
+
 struct pkt_ctx {
 	uint64_t cq_ring, cq_dbr, rq_dbr;
 	uint64_t rx_bufs;

@@ -71,20 +71,25 @@ static void mal_report(struct pkt_ctx *c, const struct flow *f, int16_t score) {
 	flexio_dev_qp_sq_ring_db((uint16_t)c->mal_pi, c->qp_num);
 }
 
-int infer_flow(struct pkt_ctx *c, struct flow *f) {
-	//int16_t in[NN_FEATURES], out[NN_H4];
-	//extract_features(f, in);
-	int32_t in[NN_FEATURES];
-	extract_features_rf(f, in);
-	/*neural_network(in, out);
-	int malicious = out[0] > NN_THRESHOLD;*/
-	int malicious = random_forest(in);
+int infer_flow(struct pkt_ctx *c, struct flow *f, ClassificationType classification_type) {
+	if (classfication_type == BINARY_MLP) {
+		int16_t in[NN_FEATURES], out[NN_H4];
+		extract_features(f, in);
+		neural_network(in, out);
+		int malicious = out[0] > NN_THRESHOLD;
+	}
+	else if(classfication_type == RANDOM_FOREST) {
+		int32_t in[NN_FEATURES];
+		extract_features_rf(f, in);
+		int malicious = random_forest(in);
+	}
+	
 	c->inferred++;
 	
 	if (malicious) {
 		c->malicious += malicious;
 		//mal_report(c, f, out[0]);
-		mal_report(c, f, 1);
+		mal_report(c, f, 1); // i dont like this. TODO!
 		if (INSTANT_FLOW_FREE) {
 			flow_free(c, f);
 		}

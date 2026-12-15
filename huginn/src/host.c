@@ -259,7 +259,7 @@ static void *mal_consumer(void *arg) {
 			}
 		}
 		if (++counter % 1000000 == 0) {
-			fprintf(stdout, "MAL received=%lu lost=%lu highly_malicious=%lu\n", mal_received, mal_lost, ctx.number_highly_malicious);
+			fprintf(stdout, "<checking_thread> received=%lu lost=%lu highly_malicious=%lu\n", mal_received, mal_lost, ctx.number_highly_malicious);
 		}
 	}
 	return NULL;
