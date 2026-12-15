@@ -97,7 +97,7 @@
         \item FPGA-Varianten sowie ASICs sind üblich 
     \end{itemize}
 \end{frame}
-\begin{frame}{Bluefield}
+\begin{frame}{Bluefield-3}
     Die Nvidia/Mellanox-Antwort auf SmartNICs
     \begin{figure}[htpb]
         \centering
@@ -107,11 +107,37 @@
     \let\thefootnote\relax\footnotetext{\tiny https://resources.nvidia.com/en-us-accelerated-networking-resource-library/datasheet-nvidia-bluefield}
     
 \end{frame}
-\begin{frame}{My Figures}
-    This is my own figure so I don't need to provide sources!
-    \begin{center}
-        \includegraphics[width=0.55\linewidth]{images/results.png}
-    \end{center}
+\begin{frame}{Bluefield}
+    \begin{itemize}
+        \item Netzwerkkarte mit vollständigem Linux Stack an Bord
+        \begin{itemize}
+            \item 16 Core (32 Threads) Armv8.2+ Cortex-A78 CPU
+            \item 16/32 GB DDR5-ECC RAM
+            \item Ubuntu 22.04 LTS OS
+        \end{itemize}
+        \item Zusätzliche Hardware-Beschleuniger
+        \begin{itemize}
+            \item \textbf{Datapath Accelerator} 16 Core (256 Threads) RISC-V IMAC Prozessor
+            \item Regular Expression Processor (RXP)
+            \item Krypto Engines (TLS, IPSec etc.)
+            \item Flow Table (Flussbasiertes Steering) - \textit{DOCA Flow}
+        \end{itemize}
+    \end{itemize}
+\end{frame}
+\begin{frame}
+    Unterscheidung der Elemente auf dem Datenpfad:
+    \begin{itemize}
+        \item On-Path Computation
+        \begin{itemize}
+            \item Jedes Paket wird von den Elementen verarbeitet
+            \item Maßgeblich für die Datenrate und Bandbreite
+        \end{itemize}
+        \item Off-Path Computation
+        \begin{itemize}
+            \item Können bei Bedarf verwendet werden
+            \item nicht zwingend auf dem gesamten Daten aktiv
+        \end{itemize}
+    \end{itemize}
 \end{frame}
 \begin{frame}{My Figures}
     \begin{figure}[htpb]
