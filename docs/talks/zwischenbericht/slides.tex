@@ -144,11 +144,21 @@
   \frametitle{Agenda}
   \tableofcontents[current, currentsubsection, hidesubsections]
 \end{frame}
-\begin{frame}{My Figures}
+\begin{frame}{Datapath Accelerator}
+    \begin{itemize}
+        \item Coprozessor zur On-Path Verarbeitung von Traffic
+        \item Event-basiert
+        \item Paket-Zuordnung wird Host/Arm-seitig konfiguriert
+        \item Wird ebenfalls auch von Nvidia für Anwendungen verwendet
+        \item RTOS belegt fest einige Threads
+        \item Programmierung ausschließlich über DOCA und den dpacc
+    \end{itemize}
+\end{frame}
+\begin{frame}
     \begin{figure}[htpb]
         \centering
-        \includegraphics[width=0.55\linewidth]{images/results.png}
-        \caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
+        \includegraphics[width=0.68\linewidth]{bf3-architecture.pdf}
+        %\caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
     \end{figure}
 \end{frame}
 \begin{frame}{Not My Figures}
