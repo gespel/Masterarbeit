@@ -1,4 +1,4 @@
-This is LuaHBTeX, Version 1.24.0 (TeX Live 2026/Arch Linux)  (format=lualatex 2026.12.15)  16 DEC 2026 10:15
+This is LuaHBTeX, Version 1.24.0 (TeX Live 2026/Arch Linux)  (format=lualatex 2026.12.15)  16 DEC 2026 10:52
  restricted system commands enabled.
  file:line:error style messages enabled.
 **/home/sten/Masterarbeit/docs/talks/zwischenbericht/slides
@@ -1875,27 +1875,21 @@ Overfull \vbox (5.5028pt too high) detected at line 163
 
 [9
 
-<./bf3-architecture.pdf>]
-<images/spectre.jpeg, id=222, 506.3718pt x 409.0482pt>
-File: images/spectre.jpeg Graphic file (type jpg)
-<use images/spectre.jpeg>
-Package luatex.def Info: images/spectre.jpeg  used on input line 169.
-(luatex.def)             Requested size: 199.1693pt x 160.88881pt.
- [10
+<./bf3-architecture.pdf>] [10
 
-<./images/spectre.jpeg>]
-<./images/spectre.jpeg, id=232, 506.3718pt x 409.0482pt>
+]
+<./images/spectre.jpeg, id=231, 506.3718pt x 409.0482pt>
 File: ./images/spectre.jpeg Graphic file (type jpg)
 <use ./images/spectre.jpeg>
-Package luatex.def Info: ./images/spectre.jpeg  used on input line 176.
+Package luatex.def Info: ./images/spectre.jpeg  used on input line 175.
 (luatex.def)             Requested size: 199.1693pt x 160.88881pt.
 \captionlen=\skip105
 
 
-LaTeX Warning: Citation 'abu-ghazaleh' on page 11 undefined on input line 176.
+LaTeX Warning: Citation 'abu-ghazaleh' on page 11 undefined on input line 175.
 
 
-LaTeX Warning: Citation 'abu-ghazaleh' on page 11 undefined on input line 176.
+LaTeX Warning: Citation 'abu-ghazaleh' on page 11 undefined on input line 175.
 
 [11
 
@@ -1905,9 +1899,9 @@ LaTeX Warning: Citation 'abu-ghazaleh' on page 11 undefined on input line 176.
 \pydata@fh@0=\write8
 
 \openout8 = _F4D5C52946E476C66DFC36433C82AA78.data.minted
-runsystem(latexminted config  --timestamp 20261216101506 F4D5C52946E476C66DFC36433C82AA78)...executed.
+runsystem(latexminted config  --timestamp 20261216105241 F4D5C52946E476C66DFC36433C82AA78)...executed.
  (./_F4D5C52946E476C66DFC36433C82AA78.config.minted)
-runsystem(latexminted cleanconfig  --timestamp 20261216101506 F4D5C52946E476C66DFC36433C82AA78)...executed.
+runsystem(latexminted cleanconfig  --timestamp 20261216105241 F4D5C52946E476C66DFC36433C82AA78)...executed.
  (./_minted/default.style.minted) (./_minted/88DBB6E6D794888A23E3EC131EB3ECF1.highlight.minted
 Package microtype Info: Loading generic protrusion settings for font family
 (microtype)             `FiraCode' (encoding: TU).
@@ -1923,10 +1917,10 @@ LaTeX Font Warning: Font shape `TU/FiraCode(0)/m/it' undefined
 ] [13
 
 ]
-<images/results.png, id=264, 903.375pt x 722.7pt>
+<images/results.png, id=263, 903.375pt x 722.7pt>
 File: images/results.png Graphic file (type png)
 <use images/results.png>
-Package luatex.def Info: images/results.png  used on input line 224.
+Package luatex.def Info: images/results.png  used on input line 223.
 (luatex.def)             Requested size: 159.33604pt x 127.46686pt.
  [14
 
@@ -1934,7 +1928,7 @@ Package luatex.def Info: images/results.png  used on input line 224.
 warning  (pdf backend): ignoring duplicate destination with the name 'page:14'
 File: images/results.png Graphic file (type png)
 <use images/results.png>
-Package luatex.def Info: images/results.png  used on input line 224.
+Package luatex.def Info: images/results.png  used on input line 223.
 (luatex.def)             Requested size: 159.33604pt x 127.46686pt.
 [15
 
@@ -1942,7 +1936,7 @@ Package luatex.def Info: images/results.png  used on input line 224.
 warning  (pdf backend): ignoring duplicate destination with the name 'page:14'
 File: images/results.png Graphic file (type png)
 <use images/results.png>
-Package luatex.def Info: images/results.png  used on input line 224.
+Package luatex.def Info: images/results.png  used on input line 223.
 (luatex.def)             Requested size: 159.33604pt x 127.46686pt.
 [16
 
@@ -1951,10 +1945,10 @@ Package luatex.def Info: images/results.png  used on input line 224.
 ] [18
 
 ] (./slides.toc)
-<./images/homework.png, id=315, 1027.84pt x 1027.84pt>
+<./images/homework.png, id=314, 1027.84pt x 1027.84pt>
 File: ./images/homework.png Graphic file (type png)
 <use ./images/homework.png>
-Package luatex.def Info: ./images/homework.png  used on input line 275.
+Package luatex.def Info: ./images/homework.png  used on input line 274.
 (luatex.def)             Requested size: 243.56235pt x 256.0748pt.
  [19
 
@@ -1980,7 +1974,7 @@ warning  (pdf backend): ignoring duplicate destination with the name 'page:18'
 \c@finalframe=\count625
 
 
-LaTeX Warning: Empty bibliography on input line 401.
+LaTeX Warning: Empty bibliography on input line 400.
 
 
 warning  (pdf backend): ignoring duplicate destination with the name 'Navigation1'
@@ -2019,6 +2013,9 @@ LaTeX Font Warning: Some font shapes were not available, defaults substituted.
 
 LaTeX Warning: There were undefined references.
 
+
+LaTeX Warning: Label(s) may have changed. Rerun to get cross-references right.
+
 Package rerunfilecheck Info: File `slides.out' has not changed.
 (rerunfilecheck)             Checksum: 1A49BD39951A8479D384AC715D7F35F9;513.
 
@@ -2032,18 +2029,18 @@ Package logreq Info: Writing requests to 'slides.run.xml'.
 )
 
 Here is how much of LuaTeX's memory you used:
- 64188 strings out of 476076
+ 64178 strings out of 476076
  100000,2848258 words of node,token memory allocated
  3662 words of node memory still in use:
    48 hlist, 7 vlist, 11 rule, 15 disc, 3 local_par, 59 glue, 23 kern, 12 penalty, 1 margin_kern, 116 glyph, 260 attribute, 78 glue_spec, 131 attribute_list, 6 write, 1 save_pos, 39 pdf_literal, 1 pdf_dest, 30 pdf_colorstack nodes
-   avail lists: 1:5,2:9767,3:2230,4:568,5:430,6:57,7:4165,8:2,9:1397,10:14,11:168
- 84846 multiletter control sequences out of 65536+600000
+   avail lists: 1:5,2:9767,3:2230,4:568,5:431,6:57,7:4165,8:2,9:1397,10:14,11:168
+ 84839 multiletter control sequences out of 65536+600000
  127 fonts using 23783047 bytes
  128i,19n,116p,1229b,2461s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <./fonts/FiraCode-Medium.ttf><./fonts/FiraCode-Regular.ttf><./fonts/FiraSans-Italic.ttf><./fonts/FiraSans-Regular.ttf><./fonts/FiraSans-Medium.ttf></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb>
-Output written on slides.pdf (26 pages, 5105619 bytes).
+Output written on slides.pdf (26 pages, 4216586 bytes).
 
-PDF statistics: 425 PDF objects out of 1000 (max. 8388607)
+PDF statistics: 424 PDF objects out of 1000 (max. 8388607)
  291 compressed objects within 3 object streams
  73 named destinations out of 1000 (max. 1048576)
  268 words of extra memory for PDF output out of 10000 (max. 100000000)
