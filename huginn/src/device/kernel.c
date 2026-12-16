@@ -35,7 +35,8 @@ static void sq_cq_poll(struct pkt_ctx *c) { // aktualisieren c->mal_ci auf den S
 	uint32_t old_ci = c->mal_ci;
 
 	while (flexio_dev_cqe_get_owner(&ring[c->mal_ci & SQ_MASK]) == ((c->mal_ci >> LOG_SQ_DEPTH) & 1)) { // iterieren über die CQ solange dort neue Elemente liegen
-		if (flexio_dev_cqe_get_opcode(&ring[c->mal_ci & SQ_MASK]) >= 0xd) {
+		// Cache Verwaltung ist manuell!!
+		if (flexio_dev_cqe_get_opcode(&ring[c->mal_ci & SQ_MASK]) >= 0xd) { // opcode muss resetted werden
 			c->sq_errors++;
 		}
 		c->mal_ci++;
