@@ -1,0 +1,16 @@
+\begin{MintedVerbatim}[commandchars=\\\{\}]
+\PYG{k}{static}\PYG{+w}{ }\PYG{k+kt}{void}\PYG{+w}{ }\PYG{n+nf}{parse\PYGZus{}five\PYGZus{}tuple}\PYG{p}{(}\PYG{k}{const}\PYG{+w}{ }\PYG{k+kt}{uint8\PYGZus{}t}\PYG{+w}{ }\PYG{o}{*}\PYG{n}{pkt}\PYG{p}{,}\PYG{+w}{ }\PYG{c+cm}{/*...*/}\PYG{p}{)}\PYG{+w}{ }\PYG{p}{\PYGZob{}}
+\PYG{+w}{  }\PYG{k}{const}\PYG{+w}{ }\PYG{k+kt}{uint8\PYGZus{}t}\PYG{+w}{ }\PYG{o}{*}\PYG{n}{ip}\PYG{+w}{ }\PYG{o}{=}\PYG{+w}{ }\PYG{n}{pkt}\PYG{+w}{ }\PYG{o}{+}\PYG{+w}{ }\PYG{n}{ETH\PYGZus{}HDR\PYGZus{}LEN}\PYG{p}{;}
+\PYG{+w}{  }\PYG{k+kt}{uint32\PYGZus{}t}\PYG{+w}{ }\PYG{n}{ip\PYGZus{}hdr\PYGZus{}len}\PYG{+w}{ }\PYG{o}{=}\PYG{+w}{ }\PYG{p}{(}\PYG{n}{ip}\PYG{p}{[}\PYG{l+m+mi}{0}\PYG{p}{]}\PYG{+w}{ }\PYG{o}{\PYGZam{}}\PYG{+w}{ }\PYG{l+m+mh}{0xf}\PYG{p}{)}\PYG{+w}{ }\PYG{o}{*}\PYG{+w}{ }\PYG{l+m+mi}{4}\PYG{p}{;}
+
+\PYG{+w}{  }\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{proto}\PYG{+w}{    }\PYG{o}{=}\PYG{+w}{ }\PYG{n}{ip}\PYG{p}{[}\PYG{n}{IP\PYGZus{}PROTO}\PYG{p}{];}
+\PYG{+w}{  }\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{src\PYGZus{}ip}\PYG{+w}{   }\PYG{o}{=}\PYG{+w}{ }\PYG{n}{read\PYGZus{}u32}\PYG{p}{(}\PYG{n}{ip}\PYG{+w}{ }\PYG{o}{+}\PYG{+w}{ }\PYG{n}{IP\PYGZus{}SRC}\PYG{p}{);}
+\PYG{+w}{  }\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{dst\PYGZus{}ip}\PYG{+w}{   }\PYG{o}{=}\PYG{+w}{ }\PYG{n}{read\PYGZus{}u32}\PYG{p}{(}\PYG{n}{ip}\PYG{+w}{ }\PYG{o}{+}\PYG{+w}{ }\PYG{n}{IP\PYGZus{}DST}\PYG{p}{);}
+\PYG{+w}{  }\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{src\PYGZus{}port}\PYG{+w}{ }\PYG{o}{=}\PYG{+w}{ }\PYG{l+m+mi}{0}\PYG{p}{;}
+\PYG{+w}{  }\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{dst\PYGZus{}port}\PYG{+w}{ }\PYG{o}{=}\PYG{+w}{ }\PYG{l+m+mi}{0}\PYG{p}{;}
+\PYG{+w}{  }\PYG{k}{if}\PYG{+w}{ }\PYG{p}{((}\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{proto}\PYG{+w}{ }\PYG{o}{==}\PYG{+w}{ }\PYG{n}{IPPROTO\PYGZus{}TCP}\PYG{+w}{ }\PYG{o}{||}\PYG{+w}{ }\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{proto}\PYG{+w}{ }\PYG{o}{==}\PYG{+w}{ }\PYG{n}{IPPROTO\PYGZus{}UDP}\PYG{p}{)}\PYG{+w}{ }\PYG{p}{\PYGZob{}}
+\PYG{+w}{    }\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{src\PYGZus{}port}\PYG{+w}{ }\PYG{o}{=}\PYG{+w}{ }\PYG{n}{read\PYGZus{}u16}\PYG{p}{(}\PYG{n}{ip}\PYG{+w}{ }\PYG{o}{+}\PYG{+w}{ }\PYG{n}{ip\PYGZus{}hdr\PYGZus{}len}\PYG{p}{);}
+\PYG{+w}{    }\PYG{n}{t}\PYG{o}{\PYGZhy{}\PYGZgt{}}\PYG{n}{dst\PYGZus{}port}\PYG{+w}{ }\PYG{o}{=}\PYG{+w}{ }\PYG{n}{read\PYGZus{}u16}\PYG{p}{(}\PYG{n}{ip}\PYG{+w}{ }\PYG{o}{+}\PYG{+w}{ }\PYG{n}{ip\PYGZus{}hdr\PYGZus{}len}\PYG{+w}{ }\PYG{o}{+}\PYG{+w}{ }\PYG{l+m+mi}{2}\PYG{p}{);}
+\PYG{+w}{  }\PYG{p}{\PYGZcb{}}
+\PYG{p}{\PYGZcb{}}
+\end{MintedVerbatim}

@@ -184,11 +184,11 @@
     ... muss schnell genug sein.
 \end{frame}
 \begin{frame}{Motivation}
-    Alle Welt schaut auf riesen ML-Modelle und hat vergessen, dass wir eigentlich bei der Forschung an kleinen speziellen Modellen stehen geblieben sind.
+    Alle Welt schaut auf riesige ML-Modelle und hat vergessen, dass wir eigentlich bei der Forschung an kleinen speziellen Modellen stehen geblieben sind.
     \begin{alertblock}{Beispiel}
         AlexNet (2012) kann mit 8 Layern 1000 verschiedene Klassen von Objekten in Bildern erkennen. LLMs verwenden Milliarden von Parametern (und damit viel Strom) um eine Getter-Methode zu schreiben...
     \end{alertblock}
-    In-Line Angriffserkennung arbeitet mit meist verschlüsselten Daten und muss daher ohnehin auf Metadaten zurückgreifen.
+    In-Line Angriffserkennung arbeitet mit meist verschlüsselten Daten und muss ohnehin auf Metadaten zurückgreifen.
     Daher ist es sinnvoll, kleine Modelle zu verwenden, die auf Metadaten trainiert werden.
 \end{frame}
 \begin{frame}{Erste Experimente}
@@ -251,6 +251,24 @@ uint32_t jhash_3words(/* ... */) {
     \end{figure}
     
 \end{frame}
+\begin{frame}[fragile]{Flow Feature Extraction}
+    \begin{minted}{c}
+static void parse_five_tuple(const uint8_t *pkt, /*...*/) {
+  const uint8_t *ip = pkt + ETH_HDR_LEN;
+  uint32_t ip_hdr_len = (ip[0] & 0xf) * 4;
+
+  t->proto    = ip[IP_PROTO];
+  t->src_ip   = read_u32(ip + IP_SRC);
+  t->dst_ip   = read_u32(ip + IP_DST);
+  t->src_port = 0;
+  t->dst_port = 0;
+  if ((t->proto == IPPROTO_TCP || t->proto == IPPROTO_UDP) {
+    t->src_port = read_u16(ip + ip_hdr_len);
+    t->dst_port = read_u16(ip + ip_hdr_len + 2);
+  }
+}
+\end{minted}
+\end{frame}
 \begin{frame}
     \begin{figure}[htpb]
         \centering
@@ -267,7 +285,17 @@ uint32_t jhash_3words(/* ... */) {
     \end{figure}
     
 \end{frame}
-
+\begin{frame}{Architektur}
+    
+\end{frame}
+\begin{frame}{Vom Datensatz zum Modell}
+\end{frame}
+\begin{frame}{Model-Serializer}
+    
+\end{frame}
+\begin{frame}{Model-Compiler}
+    
+\end{frame}
 \begin{frame}{Notes}
 Notes can be include for presentations:
     \begin{itemize}

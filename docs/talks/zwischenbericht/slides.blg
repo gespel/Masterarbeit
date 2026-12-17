@@ -1,0 +1,15 @@
+[0] Config.pm:344> INFO - This is Biber 2.24
+[0] Config.pm:347> INFO - Logfile is 'slides.blg'
+[59] biber:357> INFO - === Do Dez 17, 2026, 17:10:35
+[71] Biber.pm:434> INFO - Reading 'slides.bcf'
+[129] Biber.pm:1014> INFO - Using all citekeys in bib section 0
+[143] Biber.pm:4507> INFO - Processing section 0
+[150] Biber.pm:4700> INFO - Looking for bibtex file 'slides.bib' for section 0
+[151] bibtex.pm:1752> INFO - LaTeX decoding ...
+[154] bibtex.pm:1558> INFO - Found BibTeX data source 'slides.bib'
+[193] UCollate.pm:95> INFO - Overriding locale 'de-DE' defaults 'variable = shifted' with 'variable = non-ignorable'
+[193] UCollate.pm:95> INFO - Overriding locale 'de-DE' defaults 'normalization = NFD' with 'normalization = prenormalized'
+[193] Biber.pm:4336> INFO - Sorting list 'ynt/global//global/global/global' of type 'entry' with template 'ynt' and locale 'de-DE'
+[193] Biber.pm:4342> INFO - No sort tailoring available for locale 'de-DE'
+[199] bbl.pm:707> INFO - Writing 'slides.bbl' with encoding 'UTF-8'
+[200] bbl.pm:810> INFO - Output to slides.bbl
