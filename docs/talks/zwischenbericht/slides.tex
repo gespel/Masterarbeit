@@ -184,34 +184,82 @@
     ... muss schnell genug sein.
 \end{frame}
 \begin{frame}{Motivation}
-    Alle Welt schaut auf riesen ML-Modelle und hat vergessen, dass wir eigentlich bei der Forschung an kleinen speziellen Modellen stehe geblieben sind.
+    Alle Welt schaut auf riesen ML-Modelle und hat vergessen, dass wir eigentlich bei der Forschung an kleinen speziellen Modellen stehen geblieben sind.
     \begin{alertblock}{Beispiel}
-        AlexNet kann mit 8 Layern 1000 verschiedene Klassen von Objekten in Bildern erkennen. LLMs verwenden Milliarden von Parametern um eine Getter-Methode zu schreiben...
+        AlexNet (2012) kann mit 8 Layern 1000 verschiedene Klassen von Objekten in Bildern erkennen. LLMs verwenden Milliarden von Parametern (und damit viel Strom) um eine Getter-Methode zu schreiben...
     \end{alertblock}
-    Angriffserkennung arbeitet mit meist verschlüsselten Daten und muss daher ohnehin auf Metadaten zurückgreifen.
+    In-Line Angriffserkennung arbeitet mit meist verschlüsselten Daten und muss daher ohnehin auf Metadaten zurückgreifen.
     Daher ist es sinnvoll, kleine Modelle zu verwenden, die auf Metadaten trainiert werden.
 \end{frame}
 \begin{frame}{Erste Experimente}
 \begin{itemize}
     \item Hashing der Flows auf der DPA (Single-Threaded u. Multi-Threaded)
+    \begin{itemize}
+        \item Wie viele Flows pro Sekunde können angelegt werden?
+    \end{itemize}
     \item Kleines MLP auf der DPA (Single-Threaded u. Multi-Threaded)
+    \begin{itemize}
+        \item Wie viele Flows pro Sekunde können klassifiziert werden?
+    \end{itemize}
     \item RDMA zwischen DPA und Arm
+    \begin{itemize}
+        \item Wie schnell können die Flows übertragen werden?
+    \end{itemize}
 \end{itemize}
 \end{frame}
-\begin{frame}[fragile]{Source Code}
-\vfill
-Don't forget to set the \textbf{fragile} frame option!
-\vfill
+\begin{frame}[fragile]{JHash}
   \begin{minted}{c}
-#include <stdio.h>
-#include <stdlib.h>
-int main(int argc, char** argv){
-    printf("Hello World!");
-    exit(0);
+uint32_t jhash_3words(/* ... */) {
+	initval += 0xdeadbeef + (3 << 2);
+	a += initval;
+	b += initval;
+	c += initval;
+	c ^= b; c -= rol32(b, 14);
+	a ^= c; a -= rol32(c, 11);
+	b ^= a; b -= rol32(a, 25);
+	c ^= b; c -= rol32(b, 16);
+	a ^= c; a -= rol32(c, 4);
+	b ^= a; b -= rol32(a, 14);
+	c ^= b; c -= rol32(b, 24);
+	return c;
 }
 \end{minted}
 
 \end{frame}
+
+\begin{frame}
+    \begin{figure}[htpb]
+        \centering
+        \includegraphics[width=0.75\linewidth]{hashrate.pdf}
+        %\caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
+    \end{figure}
+    
+\end{frame}
+\begin{frame}
+    \begin{figure}[htpb]
+        \centering
+        \includegraphics[width=0.75\linewidth]{cycles-per-hash.pdf}
+        %\caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
+    \end{figure}
+    
+\end{frame}
+\begin{frame}
+    \begin{figure}[htpb]
+        \centering
+        \includegraphics[width=0.75\linewidth]{hashing-pps.pdf}
+        %\caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
+    \end{figure}
+    
+\end{frame}
+\begin{frame}
+    \begin{figure}[htpb]
+        \centering
+        \includegraphics[width=0.75\linewidth]{hashing-cycles.pdf}
+        %\caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
+    \end{figure}
+    
+\end{frame}
+
 \begin{frame}{Notes}
 Notes can be include for presentations:
     \begin{itemize}
