@@ -1,4 +1,4 @@
-This is LuaHBTeX, Version 1.24.0 (TeX Live 2026/Arch Linux)  (format=lualatex 2026.12.15)  16 DEC 2026 21:24
+This is LuaHBTeX, Version 1.24.0 (TeX Live 2026/Arch Linux)  (format=lualatex 2026.12.15)  17 DEC 2026 13:07
  restricted system commands enabled.
  file:line:error style messages enabled.
 **/home/sten/Masterarbeit/docs/talks/zwischenbericht/slides
@@ -1807,13 +1807,12 @@ Package biblatex Info: Automatic encoding selection.
 
 \openout5 = slides.bcf
 Package biblatex Info: Trying to load bibliographic data...
-Package biblatex Info: ... file 'slides.bbl' not found.
-
-No file slides.bbl.
+Package biblatex Info: ... file 'slides.bbl' found.
+ (./slides.bbl)
 Package biblatex Info: Reference section=0 on input line 72.
 Package biblatex Info: Reference segment=0 on input line 72.
 \c@lstlisting=\count624
-(/usr/share/texmf-dist/tex/latex/translations/translations-basic-dictionary-german.trsl
+ (/usr/share/texmf-dist/tex/latex/translations/translations-basic-dictionary-german.trsl
 File: translations-basic-dictionary-german.trsl (german translation file `translations-basic-dictionary')
 )
 Package translations Info: loading dictionary `translations-basic-dictionary' for `german'. on input line 72.
@@ -1836,7 +1835,7 @@ File: mt-msb.cfg 2005/06/01 v1.0 microtype config. file: AMS symbols (b) (RS)
 ) (/usr/share/texmf-dist/tex/latex/microtype/mt-cmr.cfg
 File: mt-cmr.cfg 2013/05/19 v2.2 microtype config. file: Computer Modern Roman (RS)
 )
-<./images/ub4-small-logo.png, id=59, 981.6675pt x 934.49126pt>
+<./images/ub4-small-logo.png, id=63, 981.6675pt x 934.49126pt>
 File: ./images/ub4-small-logo.png Graphic file (type png)
 <use ./images/ub4-small-logo.png>
 Package luatex.def Info: ./images/ub4-small-logo.png  used on input line 74.
@@ -1848,7 +1847,7 @@ Package luatex.def Info: ./images/ub4-small-logo.png  used on input line 74.
 ] [3
 
 ]
-<bf3.png, id=97, 608.2725pt x 352.31625pt>
+<bf3.png, id=101, 608.2725pt x 352.31625pt>
 File: bf3.png Graphic file (type png)
 <use bf3.png>
 Package luatex.def Info: bf3.png  used on input line 109.
@@ -1864,7 +1863,7 @@ Package luatex.def Info: bf3.png  used on input line 109.
 ] [8
 
 ]
-<bf3-architecture.pdf, id=147, 605.40077pt x 530.83017pt>
+<bf3-architecture.pdf, id=151, 605.40077pt x 530.83017pt>
 File: bf3-architecture.pdf Graphic file (type pdf)
 <use bf3-architecture.pdf>
 Package luatex.def Info: bf3-architecture.pdf  used on input line 163.
@@ -1877,31 +1876,21 @@ Overfull \vbox (5.5028pt too high) detected at line 163
 
 <./bf3-architecture.pdf>] [10
 
+] [11
+
+] [12
+
+] [13
+
 ]
-<./images/spectre.jpeg, id=233, 506.3718pt x 409.0482pt>
-File: ./images/spectre.jpeg Graphic file (type jpg)
-<use ./images/spectre.jpeg>
-Package luatex.def Info: ./images/spectre.jpeg  used on input line 178.
-(luatex.def)             Requested size: 199.1693pt x 160.88881pt.
-\captionlen=\skip105
-
-
-LaTeX Warning: Citation 'abu-ghazaleh' on page 11 undefined on input line 178.
-
-
-LaTeX Warning: Citation 'abu-ghazaleh' on page 11 undefined on input line 178.
-
-[11
-
-<./images/spectre.jpeg>]
 \openout4 = slides.vrb
  (./slides.vrb
 \pydata@fh@0=\write8
 
 \openout8 = _F4D5C52946E476C66DFC36433C82AA78.data.minted
-runsystem(latexminted config  --timestamp 20261216212427 F4D5C52946E476C66DFC36433C82AA78)...executed.
+runsystem(latexminted config  --timestamp 20261217130741 F4D5C52946E476C66DFC36433C82AA78)...executed.
  (./_F4D5C52946E476C66DFC36433C82AA78.config.minted)
-runsystem(latexminted cleanconfig  --timestamp 20261216212427 F4D5C52946E476C66DFC36433C82AA78)...executed.
+runsystem(latexminted cleanconfig  --timestamp 20261217130741 F4D5C52946E476C66DFC36433C82AA78)...executed.
  (./_minted/default.style.minted) (./_minted/88DBB6E6D794888A23E3EC131EB3ECF1.highlight.minted
 Package microtype Info: Loading generic protrusion settings for font family
 (microtype)             `FiraCode' (encoding: TU).
@@ -1912,70 +1901,66 @@ Package microtype Info: Loading generic protrusion settings for font family
 LaTeX Font Warning: Font shape `TU/FiraCode(0)/m/it' undefined
 (Font)              using `TU/FiraCode(0)/m/n' instead on input line 2.
 
-)) [12
+)) [14
 
-] [13
+] [15
 
 ]
-<images/results.png, id=265, 903.375pt x 722.7pt>
+<images/results.png, id=288, 903.375pt x 722.7pt>
 File: images/results.png Graphic file (type png)
 <use images/results.png>
-Package luatex.def Info: images/results.png  used on input line 226.
+Package luatex.def Info: images/results.png  used on input line 242.
 (luatex.def)             Requested size: 159.33604pt x 127.46686pt.
- [14
+ [16
 
 <./images/results.png>]
-warning  (pdf backend): ignoring duplicate destination with the name 'page:14'
+warning  (pdf backend): ignoring duplicate destination with the name 'page:16'
 File: images/results.png Graphic file (type png)
 <use images/results.png>
-Package luatex.def Info: images/results.png  used on input line 226.
+Package luatex.def Info: images/results.png  used on input line 242.
 (luatex.def)             Requested size: 159.33604pt x 127.46686pt.
-[15
+[17
 
 ]
-warning  (pdf backend): ignoring duplicate destination with the name 'page:14'
+warning  (pdf backend): ignoring duplicate destination with the name 'page:16'
 File: images/results.png Graphic file (type png)
 <use images/results.png>
-Package luatex.def Info: images/results.png  used on input line 226.
+Package luatex.def Info: images/results.png  used on input line 242.
 (luatex.def)             Requested size: 159.33604pt x 127.46686pt.
-[16
+[18
 
-] [17
+] [19
 
-] [18
+] [20
 
 ] (./slides.toc)
-<./images/homework.png, id=314, 1027.84pt x 1027.84pt>
+<./images/homework.png, id=336, 1027.84pt x 1027.84pt>
 File: ./images/homework.png Graphic file (type png)
 <use ./images/homework.png>
-Package luatex.def Info: ./images/homework.png  used on input line 277.
+Package luatex.def Info: ./images/homework.png  used on input line 293.
 (luatex.def)             Requested size: 243.56235pt x 256.0748pt.
- [19
+ [21
 
 <./images/homework.png>]
 \openout4 = slides.vrb
- (./slides.vrb (./_minted/4E6C3D492AC30FDB84D5B11324348C58.highlight.minted)) [20
+ (./slides.vrb (./_minted/4E6C3D492AC30FDB84D5B11324348C58.highlight.minted)) [22
 
 ]
-warning  (pdf backend): ignoring duplicate destination with the name 'page:18'
-(./slides.vrb (./_minted/4E6C3D492AC30FDB84D5B11324348C58.highlight.minted)) [21
-
-]
-warning  (pdf backend): ignoring duplicate destination with the name 'page:18'
-(./slides.vrb (./_minted/4E6C3D492AC30FDB84D5B11324348C58.highlight.minted)) [22
-
-]
-warning  (pdf backend): ignoring duplicate destination with the name 'page:18'
+warning  (pdf backend): ignoring duplicate destination with the name 'page:20'
 (./slides.vrb (./_minted/4E6C3D492AC30FDB84D5B11324348C58.highlight.minted)) [23
 
-] [24
+]
+warning  (pdf backend): ignoring duplicate destination with the name 'page:20'
+(./slides.vrb (./_minted/4E6C3D492AC30FDB84D5B11324348C58.highlight.minted)) [24
+
+]
+warning  (pdf backend): ignoring duplicate destination with the name 'page:20'
+(./slides.vrb (./_minted/4E6C3D492AC30FDB84D5B11324348C58.highlight.minted)) [25
+
+] [26
 
 ]
 \c@finalframe=\count625
-
-
-LaTeX Warning: Empty bibliography on input line 403.
-
 
 warning  (pdf backend): ignoring duplicate destination with the name 'Navigation1'
 
@@ -1984,7 +1969,7 @@ warning  (pdf backend): ignoring duplicate destination with the name 'page.1'
 
 
 
-warning  (pdf backend): ignoring duplicate destination with the name 'page:19'
+warning  (pdf backend): ignoring duplicate destination with the name 'page:21'
 ]
 warning  (pdf backend): ignoring duplicate destination with the name 'Navigation2'
 
@@ -2010,35 +1995,27 @@ L3 programming layer <2026-01-19>
 
 LaTeX Font Warning: Some font shapes were not available, defaults substituted.
 
-
-LaTeX Warning: There were undefined references.
-
 Package rerunfilecheck Info: File `slides.out' has not changed.
-(rerunfilecheck)             Checksum: 1A49BD39951A8479D384AC715D7F35F9;513.
-
-Package biblatex Warning: Please (re)run Biber on the file:
-(biblatex)                slides
-(biblatex)                and rerun LaTeX afterwards.
-
+(rerunfilecheck)             Checksum: 8C8B991F3B584B1FD7E4EE9A2C856826;601.
 Package logreq Info: Writing requests to 'slides.run.xml'.
 
 \openout1 = slides.run.xml
 )
 
 Here is how much of LuaTeX's memory you used:
- 64184 strings out of 476076
+ 64270 strings out of 476076
  100000,2848258 words of node,token memory allocated
- 3662 words of node memory still in use:
-   48 hlist, 7 vlist, 11 rule, 15 disc, 3 local_par, 59 glue, 23 kern, 12 penalty, 1 margin_kern, 116 glyph, 260 attribute, 78 glue_spec, 131 attribute_list, 6 write, 1 save_pos, 39 pdf_literal, 1 pdf_dest, 30 pdf_colorstack nodes
-   avail lists: 1:5,2:9767,3:2230,4:568,5:431,6:57,7:4165,8:2,9:1397,10:16,11:168
- 84845 multiletter control sequences out of 65536+600000
- 127 fonts using 23783047 bytes
- 128i,19n,116p,1229b,2461s stack positions out of 10000i,1000n,20000p,200000b,200000s
+ 3684 words of node memory still in use:
+   48 hlist, 7 vlist, 11 rule, 15 disc, 3 local_par, 59 glue, 23 kern, 12 penalty, 1 margin_kern, 116 glyph, 262 attribute, 80 glue_spec, 132 attribute_list, 6 write, 1 save_pos, 39 pdf_literal, 1 pdf_dest, 1 pdf_action, 30 pdf_colorstack nodes
+   avail lists: 1:5,2:9767,3:2230,4:568,5:432,6:60,7:4166,8:93,9:1397,10:16,11:237
+ 84920 multiletter control sequences out of 65536+600000
+ 128 fonts using 24211759 bytes
+ 128i,19n,116p,1392b,2461s stack positions out of 10000i,1000n,20000p,200000b,200000s
 <./fonts/FiraCode-Medium.ttf><./fonts/FiraCode-Regular.ttf><./fonts/FiraSans-Italic.ttf><./fonts/FiraSans-Regular.ttf><./fonts/FiraSans-Medium.ttf></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy10.pfb></usr/share/texmf-dist/fonts/type1/public/amsfonts/cm/cmsy6.pfb>
-Output written on slides.pdf (26 pages, 4217212 bytes).
+Output written on slides.pdf (28 pages, 3335857 bytes).
 
-PDF statistics: 424 PDF objects out of 1000 (max. 8388607)
- 291 compressed objects within 3 object streams
- 73 named destinations out of 1000 (max. 1048576)
- 268 words of extra memory for PDF output out of 10000 (max. 100000000)
+PDF statistics: 452 PDF objects out of 1000 (max. 8388607)
+ 315 compressed objects within 4 object streams
+ 82 named destinations out of 1000 (max. 1048576)
+ 276 words of extra memory for PDF output out of 10000 (max. 100000000)
 

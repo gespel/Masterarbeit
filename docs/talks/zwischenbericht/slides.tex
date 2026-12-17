@@ -161,28 +161,44 @@
         %\caption*{\textcolor{red}{\textbf{If you want to use captions do it without the \glqq Figure\grqq ~in front!}} }
     \end{figure}
 \end{frame}
-\begin{frame}{Erste Experimente}
+\begin{frame}{Zielsetzung}
     \begin{block}{Ziel}
         Ein IDS System, welches hybrid die DPA und das Arm System verwenden um ML-basierte Angriffserkennung zu implememtieren.
     \end{block}
     \begin{itemize}
-        \item Flow-basiert On-Path (alle Pakte werden "analysiert")
+        \item Flow-Erhebung (alle Pakte werden analysiert)
+        \item Unterstützung von MLP, RF, Autoencoder
+        \item Modelle werden in Python trainiert (PyTorch, Scikit-Learn)
+        \item Implementierung der Modelle in C für die DPA
+        \item Hybrider Ansatz: DPA für Flow-Erhebung und Abschätzung und Arm für Klassifizierung
     \end{itemize}
 \end{frame}
-\begin{frame}{Not My Figures}
-    If you do not like footnotes use the cite command.
-    \begin{figure}[h]
-        \centering
-        \imagewithcite{./images/spectre.jpeg}{.50}{\cite{abu-ghazaleh}}
-    \end{figure}
+\begin{frame}{Notwendige Voraussetzungen}
+    Damit das IDS System die Pakete auf hohen Datenraten verarbeiten kann, müssen einige Voraussetzungen erfüllt sein:
+    \begin{itemize}
+        \item Flow-Erhebung auf der DPA ...
+        \item Vor-Klassifizierung auf der DPA ...
+        \item Flow Austausch zwischen DPA und Arm ...
+        \item Klassifizierung auf Arm ...
+    \end{itemize}
+    ... muss schnell genug sein.
+\end{frame}
+\begin{frame}{Motivation}
+    Alle Welt schaut auf riesen ML-Modelle und hat vergessen, dass wir eigentlich bei der Forschung an kleinen speziellen Modellen stehe geblieben sind.
+    \begin{alertblock}{Beispiel}
+        AlexNet kann mit 8 Layern 1000 verschiedene Klassen von Objekten in Bildern erkennen. LLMs verwenden Milliarden von Parametern um eine Getter-Methode zu schreiben...
+    \end{alertblock}
+    Angriffserkennung arbeitet mit meist verschlüsselten Daten und muss daher ohnehin auf Metadaten zurückgreifen.
+    Daher ist es sinnvoll, kleine Modelle zu verwenden, die auf Metadaten trainiert werden.
+\end{frame}
+\begin{frame}{Erste Experimente}
+\begin{itemize}
+    \item Hashing der Flows auf der DPA (Single-Threaded u. Multi-Threaded)
+    \item Kleines MLP auf der DPA (Single-Threaded u. Multi-Threaded)
+    \item RDMA zwischen DPA und Arm
+\end{itemize}
 \end{frame}
 \begin{frame}[fragile]{Source Code}
-For Source code use either: 
-\begin{itemize}
-    \item verbatim
-    \item lstlisting
-    \item minted
-\end{itemize}
 \vfill
 Don't forget to set the \textbf{fragile} frame option!
 \vfill
@@ -194,7 +210,7 @@ int main(int argc, char** argv){
     exit(0);
 }
 \end{minted}
-            \note[item]{test}
+
 \end{frame}
 \begin{frame}{Notes}
 Notes can be include for presentations:
