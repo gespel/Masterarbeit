@@ -207,6 +207,14 @@
     \end{itemize}
 \end{itemize}
 \end{frame}
+\begin{frame}{Kenndaten}
+    \begin{itemize}
+        \item Flow-Key besteht aus 5-Tupel (SrcIP, DstIP, SrcPort, DstPort, Protocol)
+        \item Interesse vor allem an TCP Flows
+        \item Vektorfeatures für Klassifizierung: 14 Features (z.B. Paketanzahl, Byteanzahl, Dauer, Flags etc.) pro Flow
+        \item Ablage der Flows in eine Hashtabelle (Key = 5-Tupel, Value = Vektorfeatures)
+    \end{itemize}
+\end{frame}
 \begin{frame}[fragile]{JHash}
   \begin{minted}{c}
 uint32_t jhash_3words(/* ... */) {
