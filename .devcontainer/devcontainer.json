@@ -23,7 +23,8 @@
         "ms-python.python",
         "ms-toolsai.jupyter",
         "nvidia.nsight-vscode-edition",
-        "yzhang.markdown-all-in-one"
+        "yzhang.markdown-all-in-one",
+        "james-yu.latex-workshop"
       ]
     }
   }
