@@ -102,7 +102,7 @@ int infer_flow(struct pkt_ctx *c, struct flow *f, InferenceType inference_type) 
 
 static void flow_expire(struct pkt_ctx *c, struct flow *f) {
 	if (f->state == FLOW_STATE_KNOWN) {
-		infer_flow(c, f, BINARY_MLP);
+		infer_flow(c, f, RANDOM_FOREST);
 	}
 	c->expired++;
 	if (f->state != FLOW_STATE_NEW) {
@@ -258,7 +258,7 @@ __dpa_global__ void pkt_handler(uint64_t arg) {
 			f->packets_since_last_inference += 1;
 
 			if (/*f->state != FLOW_STATE_SUSPICIOUS && */f->packets_since_last_inference >= NUM_PCKGS_BEFORE_CLASSIFICATION) {
-				infer_flow(c, f, BINARY_MLP);
+				infer_flow(c, f, RANDOM_FOREST);
 				f->packets_since_last_inference = 0;
 			}
 		}
