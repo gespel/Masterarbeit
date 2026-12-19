@@ -1,0 +1,20 @@
+{
+  "suricata": "8.0.9",
+  "threads": 15,
+  "rules": "none",
+  "cluster": "dpdk",
+  "window_s": 10.11,
+  "rule_load_s": 1.1,
+  "rules_loaded": 0,
+  "offered_kpps": 20206.0,
+  "rx_kpps": 22443.6,
+  "processed_kpps": 2209.7,
+  "kernel_drop_pct": 90.164,
+  "nic_drop_pct": 0.0,
+  "arm_cores_used": 15.32,
+  "system_cores_busy": 15.48,
+  "lost_pct": 89.06,
+  "alerts": 0,
+  "flows": 5322628,
+  "mem_flow_mb": 128.0
+}

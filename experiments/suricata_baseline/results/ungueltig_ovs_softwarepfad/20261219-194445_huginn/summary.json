@@ -1,0 +1,18 @@
+{
+  "system": "huginn",
+  "window_s": 10.02,
+  "offered_kpps": 226.2,
+  "processed_kpps": 230.0,
+  "nic_drop_pct": 0.0,
+  "arm_cores_used": 1.0,
+  "samples_mpps": [
+    0.23,
+    0.23,
+    0.23,
+    0.22,
+    0.22,
+    0.23,
+    0.23,
+    0.23
+  ]
+}

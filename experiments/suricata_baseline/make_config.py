@@ -9,19 +9,36 @@ Ersetzt ganze Top-Level-Abschnitte textuell (kein PyYAML auf der BF-3):
   - stats:     Intervall 1 s
 und setzt HOME_NET auf den Server aus longrun.pcap.
 
-Nutzung: make_config.py <threads> <out.yaml>
+Nutzung: make_config.py <threads> <out.yaml> [rules] [cluster]
+  rules:   full    = ET Open + custom.rules (Default)
+           minimal = nur die zu Huginn aequivalenten SSH-Regeln (minimal.rules)
+           none    = keine Regeln (Obergrenze von Capture/Decode/Flow/Stream)
+  cluster: flow = cluster_flow (Software-Hash, Default)
+           qm   = cluster_qm (ein Thread pro RSS-Queue der NIC; threads = Queues)
+           dpdk = DPDK-Capture statt AF_PACKET (Suricata 8 aus SURICATA8_DIR,
+                  Kernel-Bypass, RSS in Hardware, Vectorscan als MPM)
 """
 import re
 import sys
 from pathlib import Path
 
-SRC = Path("/etc/suricata/suricata.yaml")
+SURICATA8_DIR = Path("/home/ubuntu/suricata-build/suricata-8.0.9")
+DPDK_DEV = "mlx5_core.sf.2"  # Auxiliary-Device der SF (= enp3s0f0s0), dieselbe wie Huginn
 HERE = Path(__file__).resolve().parent
 IFACE = "enp3s0f0s0"
 HOME_NET = "[37.60.229.253]"
 
 threads = sys.argv[1]
 out = Path(sys.argv[2])
+rules = sys.argv[3] if len(sys.argv) > 3 else "full"
+cluster = sys.argv[4] if len(sys.argv) > 4 else "flow"
+dpdk = cluster == "dpdk"
+SRC = SURICATA8_DIR / "suricata.yaml" if dpdk else Path("/etc/suricata/suricata.yaml")
+RULE_FILES = {
+    "full": ["suricata.rules", str(HERE / "custom.rules")],
+    "minimal": [str(HERE / "minimal.rules")],
+    "none": [],
+}[rules]
 
 SECTIONS = {
     "outputs": f"""outputs:
@@ -41,7 +58,7 @@ SECTIONS = {
   - interface: {IFACE}
     threads: {threads}
     cluster-id: 99
-    cluster-type: cluster_flow
+    cluster-type: cluster_{cluster}
     defrag: yes
     use-mmap: yes
     tpacket-v3: yes
@@ -53,12 +70,54 @@ SECTIONS = {
   enabled: yes
   interval: 1
 """,
-    "rule-files": f"""rule-files:
-  - suricata.rules
-  - {HERE / 'custom.rules'}
+    "dpdk": f"""dpdk:
+  eal-params:
+    proc-type: primary
+    allow: ["auxiliary:{DPDK_DEV}"]
+    huge-dir: /dev/hugepages2M
+    file-prefix: suricata
+  interfaces:
+    - interface: {DPDK_DEV}
+      threads: {threads}
+      promisc: true
+      multicast: true
+      checksum-checks: false
+      checksum-checks-offload: false
+      mtu: 1500
+      vlan-strip-offload: false
+      rss-hash-functions: auto
+      linkup-timeout: 0
+      mempool-size: auto
+      mempool-cache-size: auto
+      rx-descriptors: 4096   # auto = Maximum -> zu viel zusammenhaengender Hugepage-Speicher
+      tx-descriptors: 256    # IDS-Modus sendet nicht
+      copy-mode: none
+      copy-iface: none
 """,
+    # DPDK-Runmode verlangt feste Affinitaet: Kern 0 Management, Worker exklusiv ab Kern 1
+    "threading": f"""threading:
+  set-cpu-affinity: yes
+  autopin: no
+  cpu-affinity:
+    management-cpu-set:
+      cpu: [ 0 ]
+    receive-cpu-set:
+      cpu: [ 0 ]
+    worker-cpu-set:
+      cpu: [ "1-{threads}" ]
+      mode: "exclusive"
+      prio:
+        default: "high"
+""",
+    "unix-command": """unix-command:
+  enabled: no
+""",
+    "rule-files": "rule-files:" + ("".join(f"\n  - {r}" for r in RULE_FILES) or " []") + "\n",
 }
 
+if not dpdk:
+    for k in ("dpdk", "threading", "unix-command"):
+        SECTIONS.pop(k)
 text = SRC.read_text()
 lines = text.splitlines(keepends=True)
 result, skip = [], False
@@ -79,5 +138,9 @@ text, n = re.subn(r'^(\s+HOME_NET:).*$', rf'\1 "{HOME_NET}"', text, count=1, fla
 assert n == 1
 text, n = re.subn(r'^runmode:.*$|^#runmode:.*$', "runmode: workers", text, count=1, flags=re.M)
 assert n == 1
+if dpdk:  # Suricata 8 wurde nicht installiert: Regeln/Configs der apt-Installation nutzen
+    text = text.replace("/opt/suricata-8/var/lib/suricata/rules", "/var/lib/suricata/rules")
+    text = text.replace("/opt/suricata-8/etc/suricata/", "/etc/suricata/")
+    text = text.replace("/opt/suricata-8/var/log/suricata/", "/tmp/")
 out.write_text(text)
-print(f"{out}: threads={threads} iface={IFACE} HOME_NET={HOME_NET}")
+print(f"{out}: threads={threads} rules={rules} cluster={cluster} iface={IFACE} HOME_NET={HOME_NET}")

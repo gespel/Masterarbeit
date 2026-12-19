@@ -1,0 +1,21 @@
+[2268116 - Suricata-Main] 2026-12-19 19:31:57 Notice: suricata: This is Suricata version 7.0.3 RELEASE running in SYSTEM mode
+[2268116 - Suricata-Main] 2026-12-19 19:31:57 Info: cpu: CPUs/cores online: 16
+[2268116 - Suricata-Main] 2026-12-19 19:31:57 Info: suricata: Setting engine mode to IDS mode by default
+[2268116 - Suricata-Main] 2026-12-19 19:31:57 Info: exception-policy: master exception-policy set to: auto
+[2268116 - Suricata-Main] 2026-12-19 19:31:57 Info: ioctl: enp3s0f0s0: MTU 1500
+[2268117 - Suricata-Main] 2026-12-19 19:31:57 Info: logopenfile: eve-log output device (regular) initialized: eve.json
+[2268117 - Suricata-Main] 2026-12-19 19:31:57 Info: detect: No signatures supplied.
+[2268117 - Suricata-Main] 2026-12-19 19:31:57 Info: runmodes: enp3s0f0s0: creating 8 threads
+[2268117 - Suricata-Main] 2026-12-19 19:31:57 Info: unix-manager: unix socket '/var/run/suricata-command.socket'
+[2268117 - Suricata-Main] 2026-12-19 19:31:57 Notice: threads: Threads created -> W: 8 FM: 1 FR: 1   Engine started.
+[2268127 - FM#01] 2026-12-19 19:32:00 Notice: flow-manager: Flow emergency mode entered...
+[2268127 - FM#01] 2026-12-19 19:32:09 Notice: flow-manager: Flow emergency mode over, back to normal... unsetting FLOW_EMERGENCY bit (ts.tv_sec: 1797708729, ts.tv_usec:512266) flow_spare_q status(): 211% flows at the queue
+[2268127 - FM#01] 2026-12-19 19:32:09 Notice: flow-manager: Flow emergency mode entered...
+[2268127 - FM#01] 2026-12-19 19:32:17 Notice: flow-manager: Flow emergency mode over, back to normal... unsetting FLOW_EMERGENCY bit (ts.tv_sec: 1797708737, ts.tv_usec:204011) flow_spare_q status(): 105% flows at the queue
+[2268127 - FM#01] 2026-12-19 19:32:17 Notice: flow-manager: Flow emergency mode entered...
+[2268127 - FM#01] 2026-12-19 19:32:24 Notice: flow-manager: Flow emergency mode over, back to normal... unsetting FLOW_EMERGENCY bit (ts.tv_sec: 1797708744, ts.tv_usec:860275) flow_spare_q status(): 181% flows at the queue
+[2268127 - FM#01] 2026-12-19 19:32:25 Notice: flow-manager: Flow emergency mode entered...
+[2268117 - Suricata-Main] 2026-12-19 19:32:31 Notice: suricata: Signal Received.  Stopping engine.
+[2268117 - Suricata-Main] 2026-12-19 19:32:31 Info: suricata: time elapsed 34.329s
+[2268117 - Suricata-Main] 2026-12-19 19:32:32 Info: counters: Alerts: 0
+[2268117 - Suricata-Main] 2026-12-19 19:32:32 Notice: device: enp3s0f0s0: packets: 7725258, drops: 0 (0.00%), invalid chksum: 0
