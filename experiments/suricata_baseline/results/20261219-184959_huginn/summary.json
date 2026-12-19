@@ -1,0 +1,9 @@
+{
+  "system": "huginn",
+  "window_s": 30,
+  "offered_kpps": 299.5,
+  "processed_kpps": 300,
+  "nic_drop_pct": 0.0,
+  "arm_cores_used": 1.0,
+  "note": "ARM-Kern = busy-poll mal_consumer; Paketverarbeitung komplett auf DPA"
+}

@@ -1,0 +1,203 @@
+                         @@@@@@@@@@@@@@@@@@@@
+                     @@@                      @@@
+                 @@@                              @@@
+               @@                                    @@
+            @@@                    @@                   @@
+          @@                @@@@@@@@@@@@@                 @@
+         @@              @@@@@@@@@@@@@@@@@@                @@
+       @@             @@@@@@@@@@@@@@@@@@@@@@@                @@
+      @@            @@@@@@@@@@@@@@@@@@@@@@@@@@                @@
+     @@           @@@@@@@@@@@@@@@@@@@@@@@@@@@@@                @@
+    @@          @@@@@@@@@@@@@@    @@@@@@@@@@@@@@@@@             @@
+    @          @@@@@@@@@@@@@@ @@@   @@@@@@@@@@@@@@@@@@           @
+   @          @@@@@@@@@@@@@@  @@@@@ @@@@@@@ @@@@@@@@@@@@@         @
+  @@         @@@@@@@@@@@@@@@@  @@@ @@@@@@@ @@@@@@@@@@@@@@@@       @@
+  @          @@@@@@@@@@@@@@@@@@@@@@@@@@@@@ @@@@@@@@@@@@@@@@@@@     @
+  @          @@@@@@@@@@@@@@@@@@@@@@@@@@@@ @@@@@@@@@@@@@@@@@@@@@    @
+ @@         @@@@@@@@@@@@@@@@@@@@@@@@@@@@@ @    @@@@@@@@@@@@@@@@@@  @@
+ @@         @@@@@@@@@@@@@@@@@@@@@@@@@@@@@ @@@@@@@@@@@@@@@@@@    @@ @@
+ @@         @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@        @@@@@@@@@@@@@   @@
+ @@          @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                      @@
+  @         @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ @                     @
+  @        @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                     @
+  @@      @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                   @@
+   @     @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                    @
+    @   @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                  @
+    @@ @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@                @@
+     @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ @@              @@
+      @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@              @@
+       @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@            @@
+         @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@ @@          @@
+          @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@          @@
+            @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@       @@
+               @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@   @@
+                 @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+                     @@@@@@@@@@@@@@@@@@@@@@@@@@@@
+                         @@@@@@@@@@@@@@@@@@@@
+
+   ------------------------------------------------------------------
+         Huginn - ML-based Network Intrusion Detection System
+                https://github.com/gespel/Masterarbeit/
+   ------------------------------------------------------------------
+
+
+----------------------------------
+million pkt/s: 0.21
+cycles/pkt: 6177.8
+flow table: 1120/5767168 (0.0%)
+collisions: 0.000%
+inferred: 0.006418 million flows/s
+malicious: 25.556%
+rdma to host: 2924 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5531.3
+flow table: 69586/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.025601 million flows/s
+malicious: 40.513%
+rdma to host: 2962 flows/s
+----------------------------------
+million pkt/s: 0.31
+cycles/pkt: 5344.7
+flow table: 69586/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.030652 million flows/s
+malicious: 35.687%
+rdma to host: 2963 flows/s
+----------------------------------
+million pkt/s: 0.31
+cycles/pkt: 5243.6
+flow table: 69586/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.051956 million flows/s
+malicious: 6.753%
+rdma to host: 2963 flows/s
+----------------------------------
+million pkt/s: 0.28
+cycles/pkt: 5190.4
+flow table: 69586/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.024755 million flows/s
+malicious: 12.625%
+rdma to host: 2963 flows/s
+----------------------------------
+million pkt/s: 0.31
+cycles/pkt: 5150.9
+flow table: 69489/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.045475 million flows/s
+malicious: 8.009%
+rdma to host: 2963 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5132.4
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.037727 million flows/s
+malicious: 8.578%
+rdma to host: 2964 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5090.7
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.027414 million flows/s
+malicious: 11.972%
+rdma to host: 2963 flows/s
+----------------------------------
+million pkt/s: 0.29
+cycles/pkt: 5116.2
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.053717 million flows/s
+malicious: 6.036%
+rdma to host: 2963 flows/s
+----------------------------------
+million pkt/s: 0.29
+cycles/pkt: 5083.6
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.026137 million flows/s
+malicious: 10.993%
+rdma to host: 2963 flows/s
+----------------------------------
+million pkt/s: 0.29
+cycles/pkt: 5079.5
+flow table: 68857/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.028582 million flows/s
+malicious: 10.904%
+rdma to host: 2964 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5079.8
+flow table: 68857/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.053932 million flows/s
+malicious: 6.206%
+rdma to host: 2963 flows/s
+----------------------------------
+million pkt/s: 0.31
+cycles/pkt: 5067.9
+flow table: 68857/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.025925 million flows/s
+malicious: 12.275%
+rdma to host: 2962 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5062.0
+flow table: 68857/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.044849 million flows/s
+malicious: 7.011%
+rdma to host: 2962 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5061.7
+flow table: 68857/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.036867 million flows/s
+malicious: 8.524%
+rdma to host: 2962 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5046.0
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.027662 million flows/s
+malicious: 11.292%
+rdma to host: 2962 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5056.5
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.056990 million flows/s
+malicious: 6.159%
+rdma to host: 2961 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5045.3
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.025154 million flows/s
+malicious: 11.721%
+rdma to host: 2960 flows/s
+----------------------------------
+million pkt/s: 0.30
+cycles/pkt: 5043.2
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.033222 million flows/s
+malicious: 9.082%
+rdma to host: 2960 flows/s
+----------------------------------
+million pkt/s: 0.31
+cycles/pkt: 5046.9
+flow table: 68856/5767168 (1.2%)
+collisions: 0.000%
+inferred: 0.048133 million flows/s
+malicious: 6.905%
+rdma to host: 2959 flows/s

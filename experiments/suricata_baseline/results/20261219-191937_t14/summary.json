@@ -1,0 +1,17 @@
+{
+  "threads": 14,
+  "window_s": 30.17,
+  "rule_load_s": 9.4,
+  "rules_loaded": 53692,
+  "offered_kpps": 20231.8,
+  "rx_kpps": 20287.3,
+  "processed_kpps": 1357.9,
+  "kernel_drop_pct": 63.297,
+  "nic_drop_pct": 79.987,
+  "arm_cores_used": 11.02,
+  "system_cores_busy": 15.95,
+  "lost_pct": 93.29,
+  "alerts": 14336,
+  "flows": 19941145,
+  "mem_flow_mb": 128.0
+}
