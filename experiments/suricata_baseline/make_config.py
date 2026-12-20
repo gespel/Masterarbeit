@@ -28,20 +28,19 @@ HERE = Path(__file__).resolve().parent
 IFACE = "enp3s0f0s0"
 HOME_NET = "[37.60.229.253]"
 
-threads = sys.argv[1]
-out = Path(sys.argv[2])
-rules = sys.argv[3] if len(sys.argv) > 3 else "full"
-cluster = sys.argv[4] if len(sys.argv) > 4 else "flow"
-dpdk = cluster == "dpdk"
-SRC = SURICATA8_DIR / "suricata.yaml" if dpdk else Path("/etc/suricata/suricata.yaml")
-RULE_FILES = {
-    "full": ["suricata.rules", str(HERE / "custom.rules")],
-    "minimal": [str(HERE / "minimal.rules")],
-    "none": [],
-}[rules]
 
-SECTIONS = {
-    "outputs": f"""outputs:
+def write_config(threads, out, rules="full", cluster="flow"):
+    out = Path(out)
+    dpdk = cluster == "dpdk"
+    SRC = SURICATA8_DIR / "suricata.yaml" if dpdk else Path("/etc/suricata/suricata.yaml")
+    RULE_FILES = {
+        "full": ["suricata.rules", str(HERE / "custom.rules")],
+        "minimal": [str(HERE / "minimal.rules")],
+        "none": [],
+    }[rules]
+
+    SECTIONS = {
+        "outputs": f"""outputs:
   - eve-log:
       enabled: yes
       filetype: regular
@@ -54,7 +53,7 @@ SECTIONS = {
             threads: no
             deltas: no
 """,
-    "af-packet": f"""af-packet:
+        "af-packet": f"""af-packet:
   - interface: {IFACE}
     threads: {threads}
     cluster-id: 99
@@ -66,11 +65,11 @@ SECTIONS = {
     block-size: 1048576
     checksum-checks: no
 """,
-    "stats": """stats:
+        "stats": """stats:
   enabled: yes
   interval: 1
 """,
-    "dpdk": f"""dpdk:
+        "dpdk": f"""dpdk:
   eal-params:
     proc-type: primary
     allow: ["auxiliary:{DPDK_DEV}"]
@@ -94,8 +93,8 @@ SECTIONS = {
       copy-mode: none
       copy-iface: none
 """,
-    # DPDK-Runmode verlangt feste Affinitaet: Kern 0 Management, Worker exklusiv ab Kern 1
-    "threading": f"""threading:
+        # DPDK-Runmode verlangt feste Affinitaet: Kern 0 Management, Worker exklusiv ab Kern 1
+        "threading": f"""threading:
   set-cpu-affinity: yes
   autopin: no
   cpu-affinity:
@@ -109,38 +108,44 @@ SECTIONS = {
       prio:
         default: "high"
 """,
-    "unix-command": """unix-command:
+        "unix-command": """unix-command:
   enabled: no
 """,
-    "rule-files": "rule-files:" + ("".join(f"\n  - {r}" for r in RULE_FILES) or " []") + "\n",
-}
+        "rule-files": "rule-files:" + ("".join(f"\n  - {r}" for r in RULE_FILES) or " []") + "\n",
+    }
 
-if not dpdk:
-    for k in ("dpdk", "threading", "unix-command"):
-        SECTIONS.pop(k)
-text = SRC.read_text()
-lines = text.splitlines(keepends=True)
-result, skip = [], False
-for line in lines:
-    m = re.match(r"^([A-Za-z][\w-]*):", line)
-    if m:  # neuer Top-Level-Abschnitt
-        key = m.group(1)
-        skip = key in SECTIONS
-        if skip:
-            result.append(SECTIONS.pop(key))
-            continue
-    if not skip:
-        result.append(line)
-assert not SECTIONS, f"Abschnitte nicht gefunden: {list(SECTIONS)}"
+    if not dpdk:
+        for k in ("dpdk", "threading", "unix-command"):
+            SECTIONS.pop(k)
+    text = SRC.read_text()
+    lines = text.splitlines(keepends=True)
+    result, skip = [], False
+    for line in lines:
+        m = re.match(r"^([A-Za-z][\w-]*):", line)
+        if m:  # neuer Top-Level-Abschnitt
+            key = m.group(1)
+            skip = key in SECTIONS
+            if skip:
+                result.append(SECTIONS.pop(key))
+                continue
+        if not skip:
+            result.append(line)
+    assert not SECTIONS, f"Abschnitte nicht gefunden: {list(SECTIONS)}"
 
-text = "".join(result)
-text, n = re.subn(r'^(\s+HOME_NET:).*$', rf'\1 "{HOME_NET}"', text, count=1, flags=re.M)
-assert n == 1
-text, n = re.subn(r'^runmode:.*$|^#runmode:.*$', "runmode: workers", text, count=1, flags=re.M)
-assert n == 1
-if dpdk:  # Suricata 8 wurde nicht installiert: Regeln/Configs der apt-Installation nutzen
-    text = text.replace("/opt/suricata-8/var/lib/suricata/rules", "/var/lib/suricata/rules")
-    text = text.replace("/opt/suricata-8/etc/suricata/", "/etc/suricata/")
-    text = text.replace("/opt/suricata-8/var/log/suricata/", "/tmp/")
-out.write_text(text)
-print(f"{out}: threads={threads} rules={rules} cluster={cluster} iface={IFACE} HOME_NET={HOME_NET}")
+    text = "".join(result)
+    text, n = re.subn(r'^(\s+HOME_NET:).*$', rf'\1 "{HOME_NET}"', text, count=1, flags=re.M)
+    assert n == 1
+    text, n = re.subn(r'^runmode:.*$|^#runmode:.*$', "runmode: workers", text, count=1, flags=re.M)
+    assert n == 1
+    if dpdk:  # Suricata 8 wurde nicht installiert: Regeln/Configs der apt-Installation nutzen
+        text = text.replace("/opt/suricata-8/var/lib/suricata/rules", "/var/lib/suricata/rules")
+        text = text.replace("/opt/suricata-8/etc/suricata/", "/etc/suricata/")
+        text = text.replace("/opt/suricata-8/var/log/suricata/", "/tmp/")
+    out.write_text(text)
+    print(f"{out}: threads={threads} rules={rules} cluster={cluster} iface={IFACE} HOME_NET={HOME_NET}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    write_config(sys.argv[1], sys.argv[2], *sys.argv[3:5])
