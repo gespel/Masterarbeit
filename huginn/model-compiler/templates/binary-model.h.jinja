@@ -1,0 +1,42 @@
+#include <stdint.h>
+
+#define {{ model_function_prefix }}NN_SHIFT {{ frac_bits }}
+
+static void {{ model_function_prefix }}layer(const {{ model.data_type }} *in, const {{ model.data_type }} *w, const {{ model.data_type }} *b, {{ model.data_type }} *out, int rows, int cols, int relu) {
+    for (int r = 0; r < rows; r++) {
+        int64_t acc = 0;
+        for (int c = 0; c < cols; c++)
+            acc += (int32_t)w[r * cols + c] * (int32_t)in[c];
+        acc >>= {{ model_function_prefix }}NN_SHIFT;
+        acc += b[r];
+        if (relu && acc < 0)
+            acc = 0;
+        if (acc > INT16_MAX)
+            acc = INT16_MAX;
+        if (acc < INT16_MIN)
+            acc = INT16_MIN;
+        out[r] = ({{ model.data_type }})acc;
+    }
+}
+
+{% for i in range(0, model.model_def.num_layers) -%}
+#define {{ model_function_prefix }}NN_H{{ i }} {{ model.model_def.layers[i][0] }}
+{% if i == model.model_def.num_layers - 1 -%}
+#define {{ model_function_prefix}}NN_H{{ i+1 }} {{ model.model_def.layers[i][1] }}
+{% endif -%}
+{% endfor %}
+
+static void {{ model_function_prefix }}neural_network(const {{ model.data_type }}* input, {{ model.data_type }}* output) {
+    {% for i in range(0, model.model_def.num_layers) -%}
+    static const {{ model.data_type }} w{{ i+1 }}[{{ model_function_prefix }}NN_H{{i}} * {{ model_function_prefix }}NN_H{{ i+1 }}] = { {%- for j in range(0, model.model_def.weights[i]|length) %}{{ model.model_def.weights[i][j] }}{% if j != model.model_def.weights[i]|length - 1%}, {% endif %}{% endfor %}};
+    {% endfor %}
+    {% for i in range(0, model.model_def.num_layers) -%}
+    static const {{ model.data_type }} b{{ i+1 }}[{{ model_function_prefix }}NN_H{{ i+1 }}] = { {%- for j in range(0, model.model_def.biases[i]|length) %}{{ model.model_def.biases[i][j] }}{% if j != model.model_def.biases[i]|length - 1%}, {% endif %}{% endfor %}};
+    {% endfor %}
+    {% for i in range(1, model.model_def.num_layers) -%}
+    {{ model.data_type }} v{{i}}[{{ model_function_prefix }}NN_H{{i}}];
+    {% endfor %}
+    {% for i in range(0, model.model_def.num_layers) -%}
+    {{ model_function_prefix }}layer({% if i == 0 %}input{% else %}v{{ i }}{% endif %}, w{{ i + 1 }}, b{{ i + 1 }}, {% if i == model.model_def.num_layers - 1 %}output{% else %}v{{ i + 1 }}{% endif %}, {{ model_function_prefix }}NN_H{{ i + 1 }}, {{ model_function_prefix }}NN_H{{ i }}, {% if i == model.model_def.num_layers - 1 %}0{% else %}1{% endif %});
+    {% endfor %}
+}
