@@ -110,7 +110,7 @@ class ModelCompiler:
         return out
 
     def compile_mlp_jinja(self, model_json: dict) -> str:
-        with open("templates/model.h.jinja", "r") as f:
+        with open("templates/binary-model.h.jinja", "r") as f:
             header_template = Template(f.read())
 
         #print(header_template.render(test="asd", model=model_json, model_function_prefix=self.model_function_prefix))
