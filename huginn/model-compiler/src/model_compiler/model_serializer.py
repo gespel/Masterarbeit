@@ -147,15 +147,18 @@ def main():
 
     args = arg.parse_args()
 
+    model = None
+
     if args.model_path.endswith(".pt"):
         model = torch.load(args.model_path, weights_only=False)
     elif args.model_path.endswith(".pickle"):
         with open(args.model_path, "rb") as f:
             model = pickle.load(f)
 
-    ms = ModelSerializer()
-    ms.serialize(model, args.data_type)
-    ms.write_to_file(f"{args.model_path}.json")
+    if model is not None:
+        ms = ModelSerializer()
+        ms.serialize(model, args.data_type)
+        ms.write_to_file(f"{args.model_path}.json")
 
 if __name__ == "__main__":
     main()
