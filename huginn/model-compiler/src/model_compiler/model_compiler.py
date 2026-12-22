@@ -196,11 +196,14 @@ def main():
         model_json = json.load(f)
         model_compiler = ModelCompiler(model_function_prefix=args.model_function_prefix, data_type=model_json["data_type"])
 
+        c_code = ""
+
         if model_json["type"] == "torch_neural_network":
             #c_code = model_compiler.compile_mlp(model_json)
             c_code = model_compiler.compile_mlp_jinja(model_json=model_json)
         elif model_json["type"] == "scikit_random_forest":
             c_code = model_compiler.compile_random_forest(model_json)
-        #print(c_code)
+        elif model_json["type"] == "torch_autoencoder":
+            c_code = model_compiler.compile_autoencoder_jinja(model_json=model_json)
         with open(args.output_path, "w") as g:
             g.write(c_code)
