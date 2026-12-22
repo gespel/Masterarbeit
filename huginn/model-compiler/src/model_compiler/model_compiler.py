@@ -112,9 +112,15 @@ class ModelCompiler:
     def compile_mlp_jinja(self, model_json: dict) -> str:
         with open("templates/binary-model.h.jinja", "r") as f:
             header_template = Template(f.read())
+        return header_template.render(model=model_json, model_function_prefix=self.model_function_prefix, frac_bits=FRAC_BITS)
 
-        #print(header_template.render(test="asd", model=model_json, model_function_prefix=self.model_function_prefix))
-        return header_template.render(model=model_json, model_function_prefix=self.model_function_prefix, frac_bits=FRAC_BITS)   
+    def compile_autoencoder_jinja(self, model_json: dict) -> str:
+        if model_json["model_def"]["layers"][0][0] != model_json["model_def"]["layers"][-1][1]:
+            raise Exception("Model input dimension is not equal to output dimension")
+        with open("templates/autoencoder.h.jinja", "r") as f:
+            header_template = Template(f.read())
+        return header_template.render(model=model_json, model_function_prefix=self.model_function_prefix, frac_bits=FRAC_BITS)
+    
     def compile_random_forest(self, model_json: dict) -> str:
         out = "#include <stdint.h>\n\n"
 
