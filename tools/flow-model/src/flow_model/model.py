@@ -382,7 +382,7 @@ def main():
         with torch.no_grad():
             err_benign = torch.mean(torch.abs(m(X_test) - X_test), dim=1)
             err_evil   = torch.mean(torch.abs(m(x_evil) - x_evil), dim=1)
-            print(f"Average reconstruction error for benign flows: {(err_benign.mean() * 100):.6f}")
+            print(f"Average reconstruction error for test flows: {(err_benign.mean() * 100):.6f}")
             print(f"Average reconstruction error for malicious flows: {(err_evil.mean() * 100):.6f}")
 
 if __name__ == "__main__":
