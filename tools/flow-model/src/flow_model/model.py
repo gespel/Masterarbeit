@@ -366,27 +366,24 @@ def main():
         data = training_data[(~training_data["Label"].str.contains("malicious"))]
         print(data.head())
         x = torch.tensor(data.drop(["Label", "Attack Type"], axis=1).to_numpy(), dtype=torch.float64)
-        y = torch.tensor(data.drop(["Label", "Attack Type"], axis=1).to_numpy(), dtype=torch.float64)
 
         split = int(len(x) * 0.8)
         X_train, X_test = x[:split], x[split:]
-        y_train, y_test = y[:split], y[split:]
-        print(f"Train: {len(y_train)} samples, Test: {len(y_test)} samples")
+        print(f"Train: {len(X_train)} samples, Test: {len(X_test)} samples")
 
         m = AnomalyDetectionNet()
         print(m)
-        m.fit(list(zip(X_train, y_train)), batch_size=args.batch_size, epochs=args.epochs, pos_weight=None)
+        m.fit(list(zip(X_train, X_train)), batch_size=args.batch_size, epochs=args.epochs, pos_weight=None)
 
-        evil_data = training_data[(training_data["Label"].str.contains("malicious"))]
+        evil_data = training_data[training_data["Label"].str.contains("malicious")]
         x_evil = torch.tensor(evil_data.drop(["Label", "Attack Type"], axis=1).to_numpy(), dtype=torch.float64)
-        y_evil = torch.tensor(evil_data.drop(["Label", "Attack Type"], axis=1).to_numpy(), dtype=torch.float64)
 
         m.eval()
         with torch.no_grad():
             err_benign = torch.mean(torch.abs(m(X_test) - X_test), dim=1)
             err_evil   = torch.mean(torch.abs(m(x_evil) - x_evil), dim=1)
-            print(f"Average reconstruction error for benign flows: {(err_benign.mean() * 100):.6f} %")
-            print(f"Average reconstruction error for malicious flows: {(err_evil.mean() * 100):.6f} %")
+            print(f"Average reconstruction error for benign flows: {(err_benign.mean() * 100):.6f}")
+            print(f"Average reconstruction error for malicious flows: {(err_evil.mean() * 100):.6f}")
 
 if __name__ == "__main__":
     main()
