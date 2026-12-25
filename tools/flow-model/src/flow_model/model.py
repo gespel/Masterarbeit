@@ -128,7 +128,7 @@ class AnomalyDetectionNet(torch.nn.Module):
         for p in self.parameters():
             p.clamp_(Q_MIN / Q_SCALE, Q_MAX / Q_SCALE)
 
-    def fit(self, training_data, epochs=200, learning_rate=0.001, batch_size=32, pos_weight=None):
+    def fit(self, training_data, epochs=200, learning_rate=0.00001, batch_size=32, pos_weight=None):
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
         print(f"Training on {device}.")
         self.to(device)
@@ -384,6 +384,9 @@ def main():
             err_evil   = torch.mean(torch.abs(m(x_evil) - x_evil), dim=1)
             print(f"Average reconstruction error for test flows: {(err_benign.mean() * 100):.6f}")
             print(f"Average reconstruction error for malicious flows: {(err_evil.mean() * 100):.6f}")
+        
+        if not args.dry_run:
+            torch.save(m, f"anomaly_detection_model_{time.strftime('%Y%m%d-%H%M%S')}.pt")
 
 if __name__ == "__main__":
     main()
