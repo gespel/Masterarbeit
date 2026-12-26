@@ -1,6 +1,6 @@
 {
     "type": "torch_autoencoder",
-    "data_type": "int16",
+    "data_type": "int16_t",
     "name": "simplistic_hemisphere",
     "model_def": {
         "layers": [
