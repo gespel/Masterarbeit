@@ -7,6 +7,7 @@
 #include "../common.h"
 #include "../model.h"
 #include "../forestmodel.h"
+#include "../autoencoder.h"
 
 
 #define INSTANT_FLOW_FREE 0
@@ -85,6 +86,12 @@ int infer_flow(struct pkt_ctx *c, struct flow *f, InferenceType inference_type) 
 		extract_features_rf(f, in);
 		malicious = random_forest(in);
 	}
+	else if(inference_type == AUTOENCODER) {
+		int16_t in[NN_FEATURES], out[NN_H4];
+		extract_features(f, in);
+		autoencoder_neural_network(in, out);
+		malicious = autoencoder_evaluate(in, out, 5000);
+	}
 	
 	c->inferred++;
 	
@@ -102,7 +109,7 @@ int infer_flow(struct pkt_ctx *c, struct flow *f, InferenceType inference_type) 
 
 static void flow_expire(struct pkt_ctx *c, struct flow *f) {
 	if (f->state == FLOW_STATE_KNOWN) {
-		infer_flow(c, f, RANDOM_FOREST);
+		infer_flow(c, f, AUTOENCODER);
 	}
 	c->expired++;
 	if (f->state != FLOW_STATE_NEW) {
@@ -258,7 +265,7 @@ __dpa_global__ void pkt_handler(uint64_t arg) {
 			f->packets_since_last_inference += 1;
 
 			if (/*f->state != FLOW_STATE_SUSPICIOUS && */f->packets_since_last_inference >= NUM_PCKGS_BEFORE_CLASSIFICATION) {
-				infer_flow(c, f, RANDOM_FOREST);
+				infer_flow(c, f, AUTOENCODER);
 				f->packets_since_last_inference = 0;
 			}
 		}
