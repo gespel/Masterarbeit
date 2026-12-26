@@ -11,10 +11,10 @@ static void layer(const int16_t *in, const int16_t *w, const int16_t *b, int16_t
         acc += b[r];
         if (relu && acc < 0)
             acc = 0;
-        if (acc > int16_MAX)
-            acc = int16_MAX;
-        if (acc < int16_MIN)
-            acc = int16_MIN;
+        if (acc > INT16_MAX)
+            acc = INT16_MAX;
+        if (acc < INT16_MIN)
+            acc = INT16_MIN;
         out[r] = (int16_t)acc;
     }
 }
