@@ -46,6 +46,7 @@ typedef enum FlowState {
 typedef enum InferenceType {
 	BINARY_MLP = 0,
 	RANDOM_FOREST = 1,
+	AUTOENCODER = 2,
 } InferenceType;
 
 struct pkt_ctx {
