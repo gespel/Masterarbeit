@@ -6,7 +6,7 @@ readme = "README.md"
 authors = [
     { name = "gespel", email = "sten.heimbrodt@hotmail.de" }
 ]
-requires-python = ">=3.13"
+requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.5.5",
     "pandas>=3.1.2",

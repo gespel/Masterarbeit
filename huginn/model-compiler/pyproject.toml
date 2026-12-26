@@ -8,7 +8,7 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
-    "flowextractor",
+    "flow-model",
     "jinja2>=3.1.6",
     "torch>=2.15.0",
     "unique-namer>=1.6.2",
@@ -23,7 +23,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [tool.uv.sources]
-flowextractor = { path = "../../tools/FlowExtractor", editable = true }
+flow-model = { path = "../../tools/flow-model", editable = true }
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/model_compiler"]

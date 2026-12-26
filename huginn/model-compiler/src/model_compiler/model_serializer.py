@@ -6,6 +6,7 @@ import math
 import namer
 from sklearn.ensemble import RandomForestClassifier
 import pickle
+from flow_model.model import AnomalyDetectionNet, QLinear, QReLU
 
 FRAC_BITS = 15
 Q_SCALE = 1 << FRAC_BITS

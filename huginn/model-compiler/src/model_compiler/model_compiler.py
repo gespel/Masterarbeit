@@ -207,3 +207,6 @@ def main():
             c_code = model_compiler.compile_autoencoder_jinja(model_json=model_json)
         with open(args.output_path, "w") as g:
             g.write(c_code)
+
+if __name__ == "__main__":
+    main()

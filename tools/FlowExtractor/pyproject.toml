@@ -20,7 +20,6 @@ dependencies = [
 [project.scripts]
 flowextractor = "flowextractor.tools.extractor:main"
 flowrecorder = "flowextractor.tools.recorder:main"
-flowmodel = "flowextractor.model.model:main"
 flowforest = "flowextractor.model.forest:main"
 benignssh = "flowextractor.generators.benign_ssh:main"
 
