@@ -81,12 +81,12 @@ int infer_flow(struct pkt_ctx *c, struct flow *f, InferenceType inference_type) 
 		neural_network(in, out);
 		malicious = out[0] > NN_THRESHOLD;
 	}
-	else if(inference_type == RANDOM_FOREST) {
+	else if (inference_type == RANDOM_FOREST) {
 		int32_t in[NN_FEATURES];
 		extract_features_rf(f, in);
 		malicious = random_forest(in);
 	}
-	else if(inference_type == AUTOENCODER) {
+	else if (inference_type == AUTOENCODER) {
 		int16_t in[NN_FEATURES], out[NN_H4];
 		extract_features(f, in);
 		autoencoder_neural_network(in, out);
