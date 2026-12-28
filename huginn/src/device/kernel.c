@@ -90,7 +90,7 @@ int infer_flow(struct pkt_ctx *c, struct flow *f, InferenceType inference_type) 
 		int16_t in[NN_FEATURES], out[autoencoder_NN_H7];
 		extract_features(f, in);
 		autoencoder_neural_network(in, out);
-		malicious = autoencoder_evaluate(in, out, 40000);
+		malicious = autoencoder_evaluate(in, out, 80000);
 	}
 	
 	c->inferred++;
