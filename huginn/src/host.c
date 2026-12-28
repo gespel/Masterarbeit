@@ -65,6 +65,7 @@ struct rdma_env {
 
 struct big_model_ctx {
 	uint64_t number_highly_malicious;
+	struct timespec last;
 };
 
 static uint64_t mal_received, mal_lost;
@@ -234,22 +235,24 @@ static void handle_malicious(const struct malicious_flow_record *r, struct big_m
 	//fprintf(stdout, "MAL eu=%u score=%d pkts=%u bytes=%u len=[%u,%u] iat=[%u,%u,%u] rst=%u psh=%u fin=%u urg=%u\n", r->eu, r->score, f->total_pkts, f->total_bytes, f->pkt_min, f->pkt_max, f->iat_min, f->iat_max, f->total_pkts > 1 ? f->iat_sum / (f->total_pkts - 1) : 0, f->rst_count, f->psh_count, f->fin_count, f->urg_count);
 }
 
-static void print_consumer_stats(const struct big_model_ctx *ctx) {
-	static struct timespec last;
+static void print_inference_stats(struct big_model_ctx *ctx) {
 	struct timespec now;
-
 	clock_gettime(CLOCK_MONOTONIC, &now);
-	if ((now.tv_sec - last.tv_sec) + (now.tv_nsec - last.tv_nsec) * 1e-9 < INFERENCE_THREAD_PRINT_TIME) {
+	double t = (now.tv_sec - ctx->last.tv_sec) + (now.tv_nsec - ctx->last.tv_nsec) * 1e-9;
+	
+	if (t < INFERENCE_THREAD_PRINT_TIME) {
 		return;
 	}
-	last = now;
+	ctx->last = now;
 	fprintf(stdout, C_GRN "<checking_thread> received=%lu lost=%lu highly_malicious=%lu" C_RST "\n", mal_received, mal_lost, ctx->number_highly_malicious);
-	fflush(stdout);
+	
 }
 
 static void *mal_consumer(void *arg) {
 	struct rdma_env *env = arg;
 	static uint64_t ci[NUM_EUS];
+	struct timespec tmp;
+	clock_gettime(CLOCK_MONOTONIC, &tmp);
 	struct big_model_ctx ctx = { .number_highly_malicious = 0 };
 
 	while(1) {
@@ -270,7 +273,7 @@ static void *mal_consumer(void *arg) {
 				handle_malicious(r, &ctx);
 				ci[eu]++;
 				__atomic_fetch_add(&mal_received, 1, __ATOMIC_RELAXED);
-				print_consumer_stats(&ctx);
+				print_inference_stats(&ctx);
 			}
 		}
 	}
