@@ -1,9 +1,9 @@
 from scapy.utils import PcapReader
 from scapy.layers.inet import IP, TCP, UDP
 import argparse
-from flowextractor.dataset.flow import FlowTableManager
+from flowextractor.flow import FlowTableManager
 from tqdm import tqdm
-from flowextractor.dataset import sshd_log
+from flowextractor import sshd_log
 
 
 def read_pcap(file_path):

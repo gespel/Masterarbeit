@@ -3,10 +3,10 @@ import ipaddress
 import colored
 from scapy.layers.inet import IP, TCP, UDP
 import pandas as pd
-from flowextractor.dataset import sshd_log
+from flowextractor import sshd_log
 import time
-from flowextractor.dataset import gobuster
-from flowextractor.dataset import slowloris
+from flowextractor import gobuster
+from flowextractor import slowloris
 
 
 def canonical_five_tuple(packet, bidirectional=True):

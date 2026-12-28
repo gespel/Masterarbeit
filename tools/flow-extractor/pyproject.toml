@@ -3,7 +3,7 @@ name = "flowextractor"
 version = "0.1.0"
 description = "Add your description here"
 readme = "README.md"
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 dependencies = [
     "colored>=2.3.2",
     "matplotlib>=3.11.2",
@@ -18,10 +18,7 @@ dependencies = [
 ]
 
 [project.scripts]
-flowextractor = "flowextractor.tools.extractor:main"
-flowrecorder = "flowextractor.tools.recorder:main"
-flowforest = "flowextractor.model.forest:main"
-benignssh = "flowextractor.generators.benign_ssh:main"
+flowextractor = "flowextractor.extractor:main"
 
 [build-system]
 requires = ["hatchling"]
@@ -34,3 +31,14 @@ packages = ["src/flowextractor"]
 name = "pytorch-rocm"
 url = "https://download.pytorch.org/whl/rocm7.2"
 explicit = true
+
+[tool.uv.sources]
+flow-model = { path = "../flow-model", editable = true }
+
+[dependency-groups]
+dev = [
+    "flow-model",
+    "ipykernel>=7.4.0",
+    "nbconvert>=7.18.0",
+    "nbformat>=5.11.1",
+]

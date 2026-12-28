@@ -1,0 +1,24 @@
+[project]
+name = "load-generators"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "gespel", email = "sten.heimbrodt@hotmail.de" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "paramiko>=5.1.0",
+    "requests>=2.34.2",
+    "termcolor>=3.4.0",
+]
+
+[project.scripts]
+benignssh = "load_generators.benign_ssh:main"
+benignhttps = "load_generators.benign_https:main"
+gobuster-load = "load_generators.gobuster:main"
+slowloris-load = "load_generators.slowloris:main"
+
+[build-system]
+requires = ["uv_build>=0.13.4,<0.14.0"]
+build-backend = "uv_build"

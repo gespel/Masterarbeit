@@ -10,12 +10,14 @@ requires-python = ">=3.12"
 dependencies = [
     "numpy>=2.5.5",
     "pandas>=3.1.2",
+    "scikit-learn>=1.9.1",
     "torch>=2.16.0",
     "tqdm>=4.70.2",
 ]
 
 [project.scripts]
-flow-model = "flow_model:main"
+flow-model = "flow_model.model:main"
+flowforest = "flow_model.forest:main"
 
 [build-system]
 requires = ["uv_build>=0.13.4,<0.14.0"]
