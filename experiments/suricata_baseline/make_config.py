@@ -7,7 +7,8 @@ Ersetzt ganze Top-Level-Abschnitte textuell (kein PyYAML auf der BF-3):
   - af-packet: Capture auf der SF-Netdev, auf die OVS p0 spiegelt (dieselben
                Pakete, die Huginn auf der DPA sieht)
   - stats:     Intervall 1 s
-und setzt HOME_NET auf den Server aus longrun.pcap.
+und setzt HOME_NET auf den Server aus longrun.pcap sowie die
+Tuning-Werte FLOW_TUNING und MAX_PENDING_PACKETS.
 
 Nutzung: make_config.py <threads> <out.yaml> [rules] [cluster]
   rules:   full    = ET Open + custom.rules (Default)
@@ -27,6 +28,13 @@ DPDK_DEV = "mlx5_core.sf.2"  # Auxiliary-Device der SF (= enp3s0f0s0), dieselbe 
 HERE = Path(__file__).resolve().parent
 IFACE = "enp3s0f0s0"
 HOME_NET = "[37.60.229.253]"
+# Tuning fuer den Suricata-Best-Case, einzeln gemessen bei 20 Mpps und ~1 Mio. gleichzeitigen Flows:
+#   hash-size 65536 -> 1048576: DPDK 1.8 -> 3.4 Mpps, AF_PACKET (14 Thr.) 1.8 -> 2.3-2.5 Mpps
+#   memcap: Default 128 MB war voll; max-pending-packets: Effekt nur im Rahmen der Streuung
+# Bewusst NICHT gesetzt: stream.memcap (bei 2 GB bricht DPDK auf ~0 Mpps ein), detect.profile high,
+# CPU-Affinitaet bei AF_PACKET (beide langsamer), jemalloc, hash-size 4M (kein Gewinn).
+FLOW_TUNING = {"memcap": "2gb", "hash-size": "1048576", "prealloc": "1000000"}
+MAX_PENDING_PACKETS = 8192
 
 
 def write_config(threads, out, rules="full", cluster="flow"):
@@ -136,6 +144,14 @@ def write_config(threads, out, rules="full", cluster="flow"):
     text, n = re.subn(r'^(\s+HOME_NET:).*$', rf'\1 "{HOME_NET}"', text, count=1, flags=re.M)
     assert n == 1
     text, n = re.subn(r'^runmode:.*$|^#runmode:.*$', "runmode: workers", text, count=1, flags=re.M)
+    assert n == 1
+    flow = re.search(r'^flow:\n(?:[ #].*\n|\n)*', text, flags=re.M)
+    section = flow.group(0)
+    for key, value in FLOW_TUNING.items():
+        section, n = re.subn(rf'^(  {key}:).*$', rf'\g<1> {value}', section, count=1, flags=re.M)
+        assert n == 1, key
+    text = text[:flow.start()] + section + text[flow.end():]
+    text, n = re.subn(r'^#?\s*max-pending-packets:.*$', f"max-pending-packets: {MAX_PENDING_PACKETS}", text, count=1, flags=re.M)
     assert n == 1
     if dpdk:  # Suricata 8 wurde nicht installiert: Regeln/Configs der apt-Installation nutzen
         text = text.replace("/opt/suricata-8/var/lib/suricata/rules", "/var/lib/suricata/rules")

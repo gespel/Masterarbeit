@@ -35,7 +35,7 @@ Die Varianten der Messreihe stehen in `SWEEP_VARIANTS` in `run.py`.
 ## Dateien
 
 - `run.py`: startet die Systeme, misst und schreibt `summary.json`
-- `make_config.py`: erzeugt `suricata.yaml` aus der Distributions-Config (nur eve.json mit alert und stats, Stats-Intervall 1 s, `HOME_NET`)
+- `make_config.py`: erzeugt `suricata.yaml` aus der Distributions-Config (nur eve.json mit alert und stats, Stats-Intervall 1 s, `HOME_NET`, Tuning für den Suricata-Best-Case)
 - `plot_results.py`: erzeugt `throughput.pdf`/`.png` aus `results/*/summary.json`
 - `custom.rules`, `minimal.rules`: zusätzliche bzw. Huginn-äquivalente Regeln
 

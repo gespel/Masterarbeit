@@ -1,0 +1,20 @@
+{
+  "suricata": "7.0.3",
+  "threads": 14,
+  "rules": "none",
+  "cluster": "flow",
+  "window_s": 30.06,
+  "rule_load_s": 0.0,
+  "rules_loaded": 0,
+  "offered_kpps": 19965.3,
+  "rx_kpps": 19651.2,
+  "processed_kpps": 2910.2,
+  "kernel_drop_pct": 27.162,
+  "nic_drop_pct": 77.937,
+  "arm_cores_used": 9.22,
+  "system_cores_busy": 15.9,
+  "lost_pct": 85.42,
+  "alerts": 0,
+  "flows": 67216195,
+  "mem_flow_mb": 309.7
+}
