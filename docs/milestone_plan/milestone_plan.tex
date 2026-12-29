@@ -1,0 +1,97 @@
+% Milestone-Plan der Masterarbeit
+% Bauen: make
+\documentclass[paper=a4,11pt,ngerman]{scrartcl}
+\usepackage[a4paper,left=2.3cm,right=2.3cm,top=2cm,bottom=2cm]{geometry}
+\usepackage[utf8]{inputenc}
+\usepackage[ngerman]{babel}
+\usepackage[T1]{fontenc}
+\usepackage[sc]{mathpazo}
+\usepackage{microtype}
+\usepackage{booktabs,tabularx,array}
+\usepackage{translator}
+\usedictionary{translator-months-dictionary}
+\usepackage{pgfgantt}
+\usepackage[hidelinks]{hyperref}
+\setkomafont{sectioning}{\normalcolor\bfseries}
+\pagestyle{empty}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.12}
+
+\definecolor{dev}{RGB}{120,144,156}
+\definecolor{mess}{RGB}{230,126,34}
+\definecolor{ausw}{RGB}{52,120,180}
+\definecolor{text}{RGB}{90,150,90}
+\definecolor{puffer}{RGB}{205,205,205}
+
+% Kalenderwochen: 2026 hat 53 Wochen, danach wieder bei 1 beginnen
+\newcounter{kw}
+\newcommand{\kwtext}{\thekw\stepcounter{kw}\ifnum\value{kw}>53 \setcounter{kw}{1}\fi}
+
+\begin{document}
+
+{\Large\bfseries Milestone-Plan Masterarbeit\par}
+\smallskip
+Sten Heimbrodt \hfill Stand: 29.12.2026\par
+\medskip
+
+\begin{center}
+\setcounter{kw}{42}
+\begin{ganttchart}[
+  vgrid={*{6}{draw=none}, dotted},
+  hgrid={dotted},
+  x unit=.0465cm,
+  y unit title=.5cm,
+  y unit chart=.52cm,
+  title height=1,
+  title label font=\fontsize{6.5}{7}\selectfont,
+  bar label font=\fontsize{9}{9}\selectfont,
+  milestone label font=\fontsize{9}{9}\selectfont\bfseries,
+  bar height=.5,
+  bar top shift=.25,
+  milestone/.append style={fill=purple,draw=black},
+  milestone left shift=-3, milestone right shift=4,
+  milestone height=.6, milestone top shift=.2,
+  calendar week text={\kwtext},
+  today={2026-12-29},
+  today label={heute},
+  today label font=\fontsize{8}{8}\selectfont,
+  today rule/.style={green!50!black,thick,dashed},
+  time slot format=isodate,
+]{2026-10-12}{2027-06-13}
+  \gantttitlecalendar{year, month=shortname, week} \\
+  \ganttbar[bar/.append style={fill=dev}]{Prototyp, Vorexperimente}{2026-10-16}{2027-01-15}\\
+  \ganttmilestone{M1 Prototyp messbereit}{2027-01-15}\\
+  \ganttbar[bar/.append style={fill=mess!60}]{Messungsdesign}{2027-01-11}{2027-02-05}\\
+  \ganttmilestone{M2 Messdesign abgestimmt}{2027-02-05}\\
+  \ganttbar[bar/.append style={fill=mess}]{Messzeitraum}{2027-02-08}{2027-03-07}
+  \ganttbar[bar/.append style={fill=puffer}]{}{2027-03-08}{2027-03-19}\\
+  \ganttmilestone{M3 Messdaten vollständig}{2027-03-19}\\
+  \ganttbar[bar/.append style={fill=ausw}]{Auswertung}{2027-03-01}{2027-04-09}\\
+  \ganttmilestone{M4 Ergebnisse stehen fest}{2027-04-09}\\
+  \ganttbar[bar/.append style={fill=text!55}]{Schreiben}{2027-01-18}{2027-04-09}
+  \ganttbar[bar/.append style={fill=text}]{}{2027-04-10}{2027-05-14}\\
+  \ganttmilestone{M5 Rohfassung fertig}{2027-05-14}\\
+  \ganttbar[bar/.append style={fill=text}]{Feedback, Korrektur}{2027-05-15}{2027-06-04}
+  \ganttbar[bar/.append style={fill=puffer}]{}{2027-06-05}{2027-06-09}\\
+  \ganttmilestone{M6 Abgabe}{2027-06-10}
+\end{ganttchart}
+
+{\footnotesize Grau: Puffer. Hellgrün: Schreiben parallel zu den Messungen.}
+\end{center}
+
+\section*{Meilensteine}
+\noindent
+\begin{tabularx}{\textwidth}{@{}l l >{\raggedright\arraybackslash}X@{}}
+\toprule
+ & \textbf{Termin} & \textbf{Erreicht, wenn} \\
+\midrule
+M1 & Fr, 15.01.2027 & Der Prototyp läuft stabil von der Flow-Erhebung auf der DPA bis zur Klassifikation auf den Arm-Kernen. Ab jetzt nur noch Fehlerbehebungen. \\
+M2 & Fr, 05.02.2027 & Das Messkonzept ist mit der Betreuung abgestimmt und in Probemessungen erprobt. \\
+M3 & Fr, 19.03.2027 & Alle geplanten Messreihen liegen vollständig und geprüft vor. \\
+M4 & Fr, 09.04.2027 & Alle Diagramme und Tabellen sind fertig, die Kernaussagen stehen fest. \\
+M5 & Fr, 14.05.2027 & Die vollständige Rohfassung liegt der Betreuung vor. \\
+M6 & Do, 10.06.2027 & Die Arbeit ist abgegeben. \\
+\bottomrule
+\end{tabularx}
+
+\end{document}
