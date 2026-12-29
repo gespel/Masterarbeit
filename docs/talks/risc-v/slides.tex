@@ -201,38 +201,41 @@
 \begin{frame}[fragile]{Ohne Gleitkomma muss man umdenken}
 	\begin{columns}[t]
 		\begin{column}{0.47\textwidth}
-			\textbf{Float: Funktionsaufruf}
+			\textbf{Float: Compiler lehnt ab}
 			\begin{lstlisting}[language=C]
 float mul(float a, float b) {
     return a * b;
 }
 \end{lstlisting}
 			\begin{lstlisting}
-addi  sp, sp, -16
-sd    ra, 8(sp)
-call  __mulsf3
-ld    ra, 8(sp)
-addi  sp, sp, 16
-ret
+error: floating point types
+       are not supported
 \end{lstlisting}
 		\end{column}
 		\begin{column}{0.47\textwidth}
-			\textbf{Festkomma: ein Befehl}
+			\textbf{Festkomma: drei Befehle}
 			\begin{lstlisting}[language=C]
-uint32_t rcp(uint32_t x) {
-    return __dpa_fxp_rcp(x);
+int16_t mul(int16_t a, int16_t b) {
+    return (a * b) >> 15;
 }
 \end{lstlisting}
 			\begin{lstlisting}
-fxprcp  a0, a0
-sext.w  a0, a0
+mul     a0, a1, a0
+srli    a0, a0, 15
+sext.h  a0, a0
 ret
 \end{lstlisting}
 		\end{column}
 	\end{columns}
 	\bigskip
-	Neuronale Netze laufen auf der DPA deshalb mit quantisierten Integer-Gewichten.
-	\note[item]{Ausgabe von dpa-clang mit -mcpu=nv-dpa-bf3 -O2.}
+	\begin{itemize}
+		\item Kehrwert, Zweierpotenz und Logarithmus: eigene Festkomma-Befehle von NVIDIA
+		\item Neuronale Netze laufen auf der DPA deshalb mit \textbf{ganzzahligen Gewichten}
+	\end{itemize}
+	\note[item]{Links: Fehlermeldung von dpacc, NVIDIAs Compiler für DPA-Programme. Rechts: RISC-V-Code von dpa-clang mit -mcpu=nv-dpa-bf3 -O2.}
+	\note[item]{Festkomma mit 15 Nachkommabits: 0,5 wird als 16\,384 gespeichert. Nach dem Multiplizieren wird um 15 Bit zurückgeschoben.}
+	\note[item]{Direkt aufgerufen übersetzt dpa-clang auch float, dann als Aufruf der Softwarefunktion \_\_mulsf3. Der normale Weg über dpacc sperrt das.}
+	\note[item]{NVIDIAs Befehle heißen fxprcp usw. und rechnen im Format Q16.16.}
 \end{frame}
 
 \begin{frame}{Vom C-Code auf die Karte}
