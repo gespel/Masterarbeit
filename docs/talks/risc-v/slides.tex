@@ -1,0 +1,826 @@
+\documentclass[11pt,german,table,dvipsnames,aspectratio=169]{beamer}
+\usetheme{awesome}
+\usepackage{listings}
+\usepackage{booktabs,tabularx}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{positioning,arrows.meta,calc}
+
+\setbeamertemplate{note page}[plain]
+\setbeameroption{hide notes}
+% Notizen als eigene Seiten: \setbeameroption{show notes}
+% Notizen auf dem zweiten Bildschirm: \usepackage{pgfpages} und \setbeameroption{show notes on second screen=right}
+
+\addbibresource{slides.bib}
+\renewcommand*{\bibfont}{\scriptsize}
+
+\lstset{
+	basicstyle=\ttfamily\footnotesize,
+	columns=fullflexible,
+	keepspaces=true,
+	showstringspaces=false,
+	commentstyle=\color{darkgray},
+	keywordstyle=\color{upblue}\bfseries,
+	aboveskip=0.3em,
+	belowskip=0.3em,
+}
+
+\tikzset{
+	box/.style={draw=upblue, rounded corners=1mm, fill=white, align=center, inner sep=2mm},
+	fillbox/.style={box, fill=upblueweb!60},
+	flow/.style={-{Stealth[length=2mm]}, thick, draw=upblue},
+}
+
+\title[256 Threads im Datenpfad]{256 Threads im Datenpfad}
+\subtitle{Der RISC-V-Prozessor in der BlueField-3}
+\author[S. Heimbrodt]{Sten Heimbrodt}
+\institute{Advanced Computer Architecture\\Prof.\ Dr.\ Stabernack}
+\uni{University of Potsdam}
+\email{heimbrodt@uni-potsdam.de}
+\location{Potsdam}
+\date{\today}
+
+\background{./images/ub4-small-logo.png}
+
+\begin{document}
+
+\frame[plain]{\titlepage}
+
+\begin{frame}{Agenda}
+	\tableofcontents
+\end{frame}
+
+\section{Der Prozessor}
+
+\begin{frame}{Pakete kommen schneller, als ein Thread rechnet}
+	\begin{columns}[c]
+		\begin{column}{0.5\textwidth}
+			\begin{itemize}
+				\item Der \textbf{Datapath Accelerator (DPA)} ist ein RISC-V-Prozessor in der Netzwerkkarte
+				\item Er verarbeitet Pakete direkt im Datenpfad
+				\item Bei 20 Mio.\ Paketen/s bleiben \textbf{90 Takte} pro Paket
+				\item Ein Thread braucht für die Flow-Erfassung rund \textbf{900 Takte}
+			\end{itemize}
+			\bigskip
+			Die DPA setzt deshalb auf viele Threads.
+		\end{column}
+		\begin{column}{0.46\textwidth}
+			\centering
+			\begin{tikzpicture}[font=\small]
+				\node[box, minimum width=4.4cm] (net) {Netzwerk};
+				\node[fillbox, below=7mm of net, minimum width=4.4cm] (dpa) {\textbf{DPA}\\RISC-V, on-path};
+				\node[box, below left=8mm and -20mm of dpa] (arm) {Arm-Kerne};
+				\node[box, below right=8mm and -20mm of dpa] (host) {Host (PCIe)};
+				\draw[flow] (net) -- (dpa);
+				\draw[flow] (dpa.south -| arm) -- (arm);
+				\draw[flow] (dpa.south -| host) -- (host);
+			\end{tikzpicture}
+		\end{column}
+	\end{columns}
+	\note[item]{90 Takte = 1,8 GHz / 20 Mio. Pakete pro Sekunde.}
+	\note[item]{900 Takte: gemessen mit Flow-Erfassung auf einem Thread, 919 Takte pro Paket.}
+\end{frame}
+
+\begin{frame}{Im Datenpfad oder daneben}
+	\begin{columns}[t]
+		\begin{column}{0.47\textwidth}
+			\begin{block}{On-path: DPA}
+				\begin{itemize}
+					\item Jedes Paket läuft hindurch
+					\item Bestimmt die Datenrate
+					\item 16 RISC-V-Kerne, 256 Threads
+				\end{itemize}
+			\end{block}
+		\end{column}
+		\begin{column}{0.47\textwidth}
+			\begin{block}{Off-path: Arm-Kerne}
+				\begin{itemize}
+					\item Nur ausgewählte Daten
+					\item Darf langsamer sein
+					\item 16 Cortex-A78 mit Linux
+				\end{itemize}
+			\end{block}
+		\end{column}
+	\end{columns}
+	\bigskip
+	Beide sitzen auf derselben Karte und teilen sich die Arbeit: Die DPA siebt vor, der Arm rechnet genauer nach.
+	\note[item]{Im Prototyp erfasst die DPA alle Flows und klassifiziert sie grob. Verdächtige Flows gehen per RDMA an den Arm.}
+\end{frame}
+
+\begin{frame}{Was ist ein Hardware-Thread?}
+	Gemeint sind \textbf{Hardware-Threads}. Die RISC-V-Spezifikation nennt sie \emph{Harts}.
+
+	\bigskip
+	\begin{columns}[t]
+		\begin{column}{0.47\textwidth}
+			\textbf{Eigen pro Thread}
+			\begin{itemize}
+				\item Befehlszähler
+				\item 32 Register mit 64 Bit
+				\item 1 KB L1-Datencache
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.47\textwidth}
+			\textbf{Gemeinsam im Kern}
+			\begin{itemize}
+				\item Rechenwerke
+				\item L1-Befehlscache
+				\item Zugang zu L2 und L3
+			\end{itemize}
+		\end{column}
+	\end{columns}
+
+	\bigskip
+	Für Software sieht jeder Thread wie ein eigener Prozessor aus. Bei Intel heißt das Hyper-Threading, dort mit 2 statt 16 Threads pro Kern.
+	\note[item]{NVIDIA nennt einen Thread Execution Unit (EU).}
+	\note[item]{Register x0 ist immer null, nutzbar sind also 31.}
+\end{frame}
+
+\begin{frame}{16 Kerne mit je 16 Threads}
+	\begin{columns}[c]
+		\begin{column}{0.55\textwidth}
+			\centering
+			\begin{tikzpicture}[font=\footnotesize]
+				\foreach \i in {2,1} {
+					\draw[draw=upblue, fill=white, rounded corners=1mm] (\i*0.13,\i*0.13) rectangle ++(6.2,2.75);
+				}
+				\draw[draw=upblue, fill=white, rounded corners=1mm] (0,0) rectangle (6.2,2.75);
+				\node[anchor=north west] at (0.05,2.72) {\textbf{RISC-V-Kern}, 1,8 GHz};
+				\foreach \h in {0,...,15} {
+					\pgfmathsetmacro{\x}{0.2+\h*0.365}
+					\draw[draw=upblue, fill=upblueweb!60] (\x,1.45) rectangle ++(0.3,0.65);
+					\node[font=\tiny] at (\x+0.15,1.775) {\h};
+					\draw[draw=upblue, fill=lightgray!60] (\x,1.1) rectangle ++(0.3,0.25);
+				}
+				\node[anchor=west, font=\tiny] at (0.12,0.9) {16 Threads mit eigenen Registern, je 1 KB L1-Datencache};
+				\draw[draw=upblue, fill=lightgray!60] (0.2,0.2) rectangle (6.0,0.65);
+				\node at (3.1,0.425) {L1-Befehlscache, 1 KB, gemeinsam};
+				\node[right] at (6.45,1.5) {× 16};
+				\node[box, minimum width=6.2cm, inner sep=1.2mm] (l2) at (3.1,-0.65) {L2-Cache 1,5 MB, für alle Kerne};
+				\node[box, minimum width=6.2cm, inner sep=1.2mm] (l3) at (3.1,-1.4) {L3-Cache 3 MB};
+			\end{tikzpicture}
+		\end{column}
+		\begin{column}{0.4\textwidth}
+			\begin{itemize}
+				\item \textbf{256 Threads}, davon 190 nutzbar
+				\item Bei NVIDIA heißt ein Thread \enquote{Execution Unit}
+				\item Sehr kleine L1-Caches: der Platz geht in Threads
+			\end{itemize}
+			\bigskip
+			{\footnotesize\color{darkgray}Quellen: \cite{nvidia-dpa,chen2024}}
+		\end{column}
+	\end{columns}
+	\note[item]{190 von 256: Einschränkung durch den DOCA-Treiber (Chen et al.).}
+\end{frame}
+
+\begin{frame}{Der Befehlssatz: RV64IMAC plus Extras}
+	\centering
+	\small
+	\begin{tabular}{@{}lll@{}}
+		\toprule
+		\textbf{Erweiterung} & \textbf{Bedeutung} & \textbf{Nutzen auf der Karte} \\
+		\midrule
+		RV64I, M & 64 Bit, Multiplikation & Rechnen mit Integern \\
+		C & 16-Bit-Befehle & mehr Code im 1-KB-Cache \\
+		A & atomare Befehle (AMO) & Zähler und Locks \\
+		Zbb, Zbs, Zbp, Zbr & Bitmanipulation & Header lesen, Hashes berechnen \\
+		\texttt{xrpfxp} & Festkomma, von NVIDIA & Kehrwert, Logarithmus \\
+		\texttt{xnvcc}, \texttt{xfenceheap} & von NVIDIA & keine Beschreibung gefunden \\
+		\bottomrule
+	\end{tabular}
+
+	\bigskip
+	\textbf{Es fehlen:} Gleitkomma (F, D) und Vektoren (V)
+
+	\medskip
+	{\footnotesize\color{darkgray}Ausgelesen aus den ELF-Attributen eines DPA-Programms}
+	\note[item]{ELF-Attribut: rv64i2p1, m2p0, a2p1, c2p0, zbb1p0, zbp0p93, zbr0p93, zbs1p0, xfenceheap1p0, xnvcc1p0, xrpfxp1p0.}
+	\note[item]{Zbp und Zbr sind Entwürfe (Version 0.93), die nie ratifiziert wurden.}
+\end{frame}
+
+\begin{frame}[fragile]{Ohne Gleitkomma muss man umdenken}
+	\begin{columns}[t]
+		\begin{column}{0.47\textwidth}
+			\textbf{Float: Funktionsaufruf}
+			\begin{lstlisting}[language=C]
+float mul(float a, float b) {
+    return a * b;
+}
+\end{lstlisting}
+			\begin{lstlisting}
+addi  sp, sp, -16
+sd    ra, 8(sp)
+call  __mulsf3
+ld    ra, 8(sp)
+addi  sp, sp, 16
+ret
+\end{lstlisting}
+		\end{column}
+		\begin{column}{0.47\textwidth}
+			\textbf{Festkomma: ein Befehl}
+			\begin{lstlisting}[language=C]
+uint32_t rcp(uint32_t x) {
+    return __dpa_fxp_rcp(x);
+}
+\end{lstlisting}
+			\begin{lstlisting}
+fxprcp  a0, a0
+sext.w  a0, a0
+ret
+\end{lstlisting}
+		\end{column}
+	\end{columns}
+	\bigskip
+	Neuronale Netze laufen auf der DPA deshalb mit quantisierten Integer-Gewichten.
+	\note[item]{Ausgabe von dpa-clang mit -mcpu=nv-dpa-bf3 -O2.}
+\end{frame}
+
+\begin{frame}{Vom C-Code auf die Karte}
+	\centering
+	\begin{tikzpicture}[font=\small, node distance=6mm]
+		\node[box, text width=2.6cm, minimum height=1.9cm] (a) {\textbf{C-Code}\\kernel.c};
+		\node[fillbox, text width=2.6cm, minimum height=1.9cm, right=of a] (b) {\textbf{RISC-V-ELF}\\NVIDIAs Clang (dpacc)};
+		\node[box, text width=2.6cm, minimum height=1.9cm, right=of b] (c) {\textbf{Arm-Programm}\\enthält die ELF als Bytes};
+		\node[box, text width=2.6cm, minimum height=1.9cm, right=of c] (d) {\textbf{DPA}\\Firmware lädt die ELF};
+		\draw[flow] (a) -- (b);
+		\draw[flow] (b) -- (c);
+		\draw[flow] (c) -- (d);
+	\end{tikzpicture}
+
+	\bigskip
+	\begin{itemize}
+		\item Ein Programm für \textbf{zwei Architekturen}: AArch64 außen, RISC-V innen
+		\item Die ELF des Beispiels ist nur \textbf{64 KB} groß
+		\item Die DPA hat \textbf{keinen eigenen DRAM}, sie nutzt bis zu 1 GB vom Speicher der Karte
+	\end{itemize}
+	\note[item]{Pro Zielchip entsteht eine eigene ELF (BlueField-3, ConnectX-7, ConnectX-8). Beim Start wird die passende gewählt.}
+	\note[item]{64\,120 Byte und 1 GB Heap-Grenze: docs/dpa\_binary\_aufbau.md.}
+\end{frame}
+
+\section{Vom Paket zum Thread}
+
+\begin{frame}{Ein Paket weckt genau einen Thread}
+	\centering
+	\vspace{1em}
+	\begin{tikzpicture}[font=\small, node distance=6mm]
+		\node[box, text width=2.6cm, minimum height=2.1cm] (a) {\textbf{1. Verteilen}\\NIC wählt per Hash eine Queue};
+		\node[box, text width=2.6cm, minimum height=2.1cm, right=of a] (b) {\textbf{2. Wecken}\\Queue-Eintrag löst Interrupt aus};
+		\node[fillbox, text width=2.6cm, minimum height=2.1cm, right=of b] (c) {\textbf{3. Rechnen}\\Handler leert die Queue};
+		\node[box, text width=2.6cm, minimum height=2.1cm, right=of c] (d) {\textbf{4. Abgeben}\\Queue scharf stellen, \mbox{Thread} frei};
+		\draw[flow] (a) -- (b);
+		\draw[flow] (b) -- (c);
+		\draw[flow] (c) -- (d);
+		\draw[flow] (d.south) -- ++(0,-0.55) -| node[pos=0.25, below, font=\footnotesize] {nächstes Paket: Handler startet von vorn} (b.south);
+	\end{tikzpicture}
+
+	\bigskip
+	\begin{itemize}
+		\item Jeder Thread hat seine \textbf{eigene Queue}, einen zentralen Aufruf gibt es nicht
+		\item Der Handler läuft \textbf{kooperativ}: Er gibt den Thread erst am Ende selbst zurück
+		\item Dazwischen verwaltet ein kleines Echtzeitbetriebssystem die Threads
+	\end{itemize}
+
+	\medskip
+	{\footnotesize\color{darkgray}Quellen: \cite{nvidia-dpa,nvidia-dev}}
+	\note[item]{Die feste Bindung Queue zu Thread stellt der Host beim Start ein (FLEXIO\_AFFINITY\_STRICT).}
+	\note[item]{Zustand zwischen zwei Aufrufen liegt im Speicher, nicht auf dem Stack.}
+\end{frame}
+
+\begin{frame}{Die NIC verteilt die Pakete per Hash}
+	\centering
+	\begin{tikzpicture}[font=\small, node distance=6mm]
+		\node[box, text width=2.6cm, minimum height=1.6cm] (a) {\textbf{Paket}\\IPs und Ports};
+		\node[box, text width=2.6cm, minimum height=1.6cm, right=of a] (b) {\textbf{Toeplitz-Hash}\\in Hardware};
+		\node[box, text width=2.6cm, minimum height=1.6cm, right=of b] (c) {\textbf{Tabelle}\\2048 Einträge};
+		\node[fillbox, text width=2.6cm, minimum height=1.6cm, right=of c] (d) {\textbf{Queue}\\eine pro Thread};
+		\draw[flow] (a) -- (b);
+		\draw[flow] (b) -- (c);
+		\draw[flow] (c) -- (d);
+	\end{tikzpicture}
+
+	\bigskip
+	\begin{itemize}
+		\item Hin- und Rückrichtung landen auf \textbf{demselben Thread}: im Test bei 64 von 64 Paaren
+		\item Ein Flow hat so nur einen Schreiber und braucht \textbf{keine Locks}
+		\item Die Last ist gleichmäßig: 2,2 bis 2,7 Mio.\ Pakete auf jedem von 160 Threads
+	\end{itemize}
+	\note[item]{Der Hash ist symmetrisch konfiguriert (Receive Side Scaling).}
+	\note[item]{Die 64 Paare verteilten sich auf 58 verschiedene Threads. Durchschnitt 2,45 Mio. Pakete je Thread (docs/paket\_verteilung.md).}
+\end{frame}
+
+\begin{frame}[fragile]{So sieht ein Handler aus}
+	\begin{lstlisting}[language=C, morekeywords={uint64_t}]
+__dpa_global__ void pkt_handler(uint64_t arg) {
+    struct pkt_ctx *c = (struct pkt_ctx *)arg;  // eigener Zustand
+
+    while (has_new_entry(c))                    // Queue leeren
+        process_packet(c);
+
+    __dpa_thread_fence(__DPA_MEMORY, __DPA_W, __DPA_W);
+    flexio_dev_cq_arm(c->cq_ci, c->cq_num);     // Queue scharf stellen
+    flexio_dev_thread_reschedule();             // Thread abgeben
+}
+\end{lstlisting}
+	\begin{itemize}
+		\item \texttt{__dpa_thread_fence} wird zu \texttt{fence w, w}
+		\item Unter Dauerlast bleibt der Thread in der Schleife und wird kaum neu geweckt
+	\end{itemize}
+	\note[item]{Gekürzt: has\_new\_entry und process\_packet fassen mehrere Zeilen des echten Handlers zusammen.}
+\end{frame}
+
+\begin{frame}{Wie lange darf ein Handler laufen?}
+	\centering
+	\begin{tabular}{@{}lrl@{}}
+		\toprule
+		\textbf{Aufruf} & \textbf{Dauer} & \textbf{Ergebnis} \\
+		\midrule
+		Vom Host (RPC) & 5 s & läuft durch \\
+		Vom Host (RPC) & 30 s & Host bricht nach 6 s ab \\
+		Event-Handler & 130 s & \textbf{läuft durch} \\
+		\bottomrule
+	\end{tabular}
+
+	\bigskip
+	\begin{itemize}
+		\item Die Karte meldet ein Limit von \textbf{100 s}, im Test griff es nicht
+		\item Die 6 s kommen von der Bibliothek auf dem Host, nicht von der DPA
+		\item Kooperativ heißt: Ein hängender Handler blockiert seinen Thread
+	\end{itemize}
+	\note[item]{Laut NVIDIA setzt das Betriebssystem der DPA einen Watchdog. Der gemeldete Wert ist cont\_run\_time\_max = 100 s.}
+	\note[item]{Je ein Lauf, experiments/gdb\_timeout. Warum das Limit nicht griff, ist offen.}
+\end{frame}
+
+\begin{frame}{Ein Aufruf vom Host kostet eine Millisekunde}
+	\centering
+	\begin{tabular}{@{}rrrr@{}}
+		\toprule
+		\textbf{Inferenzen} & \textbf{Zeit auf der DPA} & \textbf{Zeit auf dem Host} & \textbf{Anteil Aufruf} \\
+		\midrule
+		10 & 0,07 ms & 1,0 ms & 93\,\% \\
+		100 & 0,70 ms & 1,8 ms & 62\,\% \\
+		1\,000 & 6,9 ms & 8,0 ms & 14\,\% \\
+		10\,000 & 68,2 ms & 69,3 ms & 2\,\% \\
+		\bottomrule
+	\end{tabular}
+
+	\bigskip
+	\begin{itemize}
+		\item 1 ms entspricht \textbf{1,8 Mio.\ Takten}
+		\item Bei 20 Mio.\ Paketen/s kommen in dieser Zeit 20\,000 Pakete an
+		\item Pakete müssen die Threads deshalb \textbf{direkt} wecken
+	\end{itemize}
+	\note[item]{Median aus 5 Läufen, ein Thread (experiments/rpc\_dpa\_bench).}
+\end{frame}
+
+\begin{frame}{Rechnen ist billig, Speicher ist teuer}
+	\centering
+	\textbf{962 Takte} für ein Paket auf einem Thread:
+
+	\bigskip
+	\begin{tikzpicture}[x=0.0135cm, font=\footnotesize]
+		\draw[draw=white, line width=1pt, fill=upblue] (0,0) rectangle (63,1);
+		\draw[draw=white, line width=1pt, fill=upblueweb] (63,0) rectangle (328,1);
+		\draw[draw=white, line width=1pt, fill=upblueweb] (328,0) rectangle (505,1);
+		\draw[draw=white, line width=1pt, fill=upblueweb] (505,0) rectangle (962,1);
+		\node at (195,0.5) {265};
+		\node at (416,0.5) {177};
+		\node at (733,0.5) {457};
+		\node[text=white] at (31,0.5) {63};
+		\node[anchor=north, align=center] at (31,-0.1) {Hash};
+		\node[anchor=north, align=center] at (205,-0.1) {Header\\lesen};
+		\node[anchor=north, align=center] at (416,-0.1) {Flow\\speichern};
+		\node[anchor=north, align=center] at (733,-0.1) {Queues\\verwalten};
+	\end{tikzpicture}
+
+	\bigskip
+	\begin{itemize}
+		\item Der Hash selbst braucht nur \textbf{7\,\%} der Zeit
+		\item Der Rest sind vor allem Zugriffe auf Paket, Tabelle und Queues
+		\item Rotationen sind dank Zbb ein einziger Befehl (\texttt{roriw})
+	\end{itemize}
+	\note[item]{Werte aus experiments/hashing: 63 nur Hash, 328 mit Header, 505 mit Speichern, 962 ganzer Handler. Die Abschnitte sind Differenzen.}
+	\note[item]{Hash: jhash mit 3 Wörtern.}
+\end{frame}
+
+\section{16 Threads auf einem Kern}
+
+\begin{frame}{Das Experiment}
+	\begin{columns}[t]
+		\begin{column}{0.5\textwidth}
+			\textbf{Aufbau}
+			\begin{itemize}
+				\item 1 bis 16 Threads auf \textbf{demselben} Kern
+				\item Jeder rechnet 10\,000 Inferenzen eines kleinen neuronalen Netzes (int8)
+				\item 5 Wiederholungen
+			\end{itemize}
+		\end{column}
+		\begin{column}{0.46\textwidth}
+			\textbf{Eine Inferenz}
+			\begin{itemize}
+				\item 552 Multiplikationen
+				\item 2219 Instruktionen
+				\item rund 770 Byte Daten, passt in den L1-Cache
+			\end{itemize}
+		\end{column}
+	\end{columns}
+	\bigskip
+	\begin{block}{Frage}
+		Wie viele Instruktionen pro Takt (IPC) schafft der Kern, wenn mehr Threads mitrechnen?
+	\end{block}
+	\note[item]{Netz: 10-16-16-8-1. Laufzeit auf der BlueField-3 gemessen.}
+	\note[item]{Die 2219 Instruktionen sind nicht auf der DPA gemessen, sondern am kompilierten Code mit einem Interpreter gezählt (Ordner ipc). Die Rechenergebnisse stimmen mit der Messung überein.}
+\end{frame}
+
+\begin{frame}{Nur jede vierte Instruktion multipliziert}
+	\centering
+	\begin{tikzpicture}[x=0.0125cm, y=0.8cm, font=\small]
+		\foreach \y/\l/\v in {3/{Laden (\texttt{lb})}/584, 2/{Addieren (\texttt{add})}/574, 1/{Multiplizieren (\texttt{mul})}/552, 0/{Rest}/509} {
+			\node[anchor=east] at (-10,\y) {\l};
+			\ifnum\y=1
+				\fill[blue] (0,\y-0.3) rectangle (\v,\y+0.3);
+			\else
+				\fill[gray] (0,\y-0.3) rectangle (\v,\y+0.3);
+			\fi
+			\node[anchor=west] at (\v,\y) {\v};
+		}
+		\draw[darkgray] (0,-0.5) -- (0,3.5);
+	\end{tikzpicture}
+
+	{\footnotesize Instruktionen pro Inferenz, zusammen 2219}
+
+	\bigskip
+	\begin{itemize}
+		\item Das sind \textbf{4 Instruktionen pro Multiplikation}
+		\item Ohne Vektorbefehle wird jeder Wert einzeln geladen und verrechnet
+	\end{itemize}
+	\note[item]{Rest: vor allem addi (145), dazu min, max, sb, lw, sraiw und Sprünge (nur 41).}
+	\note[item]{Gezählt mit ipc/count\_instructions.py.}
+\end{frame}
+
+\begin{frame}[fragile]{Die innere Schleife in RISC-V}
+	\begin{columns}[c]
+		\begin{column}{0.4\textwidth}
+			\begin{lstlisting}
+lb    a5, -4(a4)
+mul   a5, a6, a5
+lb    s0, -3(a4)
+mul   s0, a7, s0
+...
+add   a0, a0, a1
+sraiw a0, a0, 7
+max   a0, a0, zero
+min   a0, a0, s3
+sb    a0, 0(a2)
+\end{lstlisting}
+		\end{column}
+		\begin{column}{0.55\textwidth}
+			\begin{itemize}
+				\item Der Compiler rollt die Schleife \textbf{komplett aus}
+				\item Die Eingaben bleiben in Registern, nur Gewichte werden geladen
+				\item \texttt{max} mit \texttt{zero} ist die Aktivierung (ReLU)
+				\item \texttt{max} und \texttt{min} stammen aus Zbb und sparen Sprünge
+			\end{itemize}
+		\end{column}
+	\end{columns}
+	\note[item]{Ausschnitt aus dem Code von dpa-clang mit -O2 für die BlueField-3, erste Schicht mit 10 Eingaben.}
+	\note[item]{sraiw um 7 ist die Skalierung der Quantisierung, min begrenzt auf 127.}
+\end{frame}
+
+\begin{frame}{Der Kern sättigt bei einer Instruktion pro Takt}
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.86\textwidth, height=5.7cm,
+			xmin=0.5, xmax=16.5, ymin=0, ymax=1.2,
+			xtick={1,2,4,6,8,10,12,14,16},
+			ytick={0,0.25,0.5,0.75,1},
+			yticklabels={0,{0,25},{0,5},{0,75},1},
+			xticklabels={1,2,4,6,8,10,12,14,16},
+			xlabel={Aktive Threads auf dem Kern}, ylabel={IPC des Kerns},
+			label style={font=\footnotesize}, tick label style={font=\footnotesize},
+			axis lines=left, axis line style={draw=darkgray, -}, tick style={draw=darkgray},
+			ymajorgrids, grid style={lightgray, very thin},
+			clip=false,
+		]
+			\addplot[darkgray, dashed, domain=1:6.3, samples=2] {0.1779*x};
+			\node[font=\footnotesize, text=darkgray, anchor=south east] at (axis cs:5.6,1.02) {ideale Skalierung};
+			\addplot[blue, very thick, mark=*, mark size=1.8pt] coordinates {
+				(1,0.178) (2,0.347) (3,0.502) (4,0.634) (5,0.750) (6,0.846) (7,0.918) (8,0.969)
+				(9,0.998) (10,1.009) (11,1.009) (12,1.009) (13,1.009) (14,1.010) (15,1.010) (16,1.006)
+			};
+			\node[font=\footnotesize, anchor=west] at (axis cs:1.4,0.15) {1 Thread: 0,18};
+			\node[font=\footnotesize, anchor=north] at (axis cs:13,0.96) {ab etwa 10 Threads: 1,0};
+		\end{axis}
+	\end{tikzpicture}
+
+	{\footnotesize\color{darkgray}Mittelwert aus 5 Läufen. IPC = gezählte Instruktionen / gemessene Takte}
+	\note[item]{Streuung zwischen den Läufen höchstens 1,3 Prozent.}
+	\note[item]{Leicht über 1,0: Der gezählte Code kann minimal vom damals gemessenen Binary abweichen.}
+	\note[item]{Mehr als 10 Threads erhöhen hier nur noch die Laufzeit pro Inferenz.}
+\end{frame}
+
+\begin{frame}{Der Preis: Jeder einzelne Thread wird langsamer}
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.86\textwidth, height=5.4cm,
+			xmin=0.5, xmax=16.5, ymin=0, ymax=22,
+			xtick={1,2,4,6,8,10,12,14,16}, xticklabels={1,2,4,6,8,10,12,14,16},
+			ytick={0,5,10,15,20}, yticklabels={0,5,10,15,20},
+			xlabel={Aktive Threads auf dem Kern}, ylabel={µs pro Inferenz},
+			label style={font=\footnotesize}, tick label style={font=\footnotesize},
+			axis lines=left, axis line style={draw=darkgray, -}, tick style={draw=darkgray},
+			ymajorgrids, grid style={lightgray, very thin}, clip=false,
+		]
+			\addplot[blue, very thick, mark=*, mark size=1.8pt] coordinates {
+				(1,6.93) (2,7.10) (3,7.37) (4,7.76) (5,8.19) (6,8.72) (7,9.38) (8,10.16)
+				(9,11.09) (10,12.20) (11,13.42) (12,14.64) (13,15.86) (14,17.08) (15,18.29) (16,19.59)
+			};
+			\node[font=\footnotesize, anchor=south] at (axis cs:1.6,7.8) {6,9 µs};
+			\node[font=\footnotesize, anchor=south east] at (axis cs:16,19.8) {19,6 µs};
+		\end{axis}
+	\end{tikzpicture}
+
+	Ab 10 Threads steigt nur noch die Wartezeit: \textbf{2,8-mal} so lang bei 16 Threads.
+	\note[item]{Gleiche Messung wie auf der Folie davor, hier die Zeit eines einzelnen Threads.}
+	\note[item]{Für hohen Durchsatz bei kurzer Latenz sind 8 bis 10 Threads ein guter Kompromiss.}
+\end{frame}
+
+\begin{frame}{Ein Thread allein wartet die meiste Zeit}
+	\centering
+	\begin{tikzpicture}[font=\footnotesize, x=0.62cm, y=0.55cm]
+		% ein Thread
+		\node[anchor=east] at (-0.2,0.5) {1 Thread};
+		\foreach \t in {0,...,17} { \draw[draw=gray, fill=white] (\t,0) rectangle ++(1,1); }
+		\foreach \t in {0,6,12} { \draw[draw=upblue, fill=upblue] (\t,0) rectangle ++(1,1); \node[text=white] at (\t+0.5,0.5) {T0}; }
+		% sechs Threads
+		\node[anchor=east] at (-0.2,-1.5) {6 Threads};
+		\foreach \t in {0,...,17} {
+			\pgfmathtruncatemacro{\h}{mod(\t,6)}
+			\ifnum\h=0
+				\draw[draw=upblue, fill=upblue] (\t,-2) rectangle ++(1,1);
+				\node[text=white] at (\t+0.5,-1.5) {T0};
+			\else
+				\draw[draw=upblue, fill=upblueweb] (\t,-2) rectangle ++(1,1);
+				\node at (\t+0.5,-1.5) {T\h};
+			\fi
+		}
+		\draw[flow] (0,-2.6) -- (18,-2.6) node[midway, below] {Takte (schematisch)};
+	\end{tikzpicture}
+
+	\bigskip
+	\begin{itemize}
+		\item Neuronales Netz: im Mittel \textbf{alle 5,6 Takte} eine Instruktion
+		\item Rund \textbf{82\,\%} der Takte bleiben ungenutzt
+		\item In die Lücken passen die Instruktionen anderer Threads
+	\end{itemize}
+	\note[item]{5,6 = 12476 Takte / 2219 Instruktionen.}
+	\note[item]{Die Grafik zeigt den Idealfall. Real kollidieren Threads, deshalb braucht es etwa 10 statt 6.}
+\end{frame}
+
+\begin{frame}[fragile]{Gegentest: Worauf wartet der Thread?}
+	\begin{columns}[c]
+		\begin{column}{0.38\textwidth}
+			\textbf{Hash, 7-mal pro Durchlauf}
+			\begin{lstlisting}
+xor    t0, a3, a4
+roriw  a2, a3, 21
+subw   a2, t0, a2
+\end{lstlisting}
+			Nur Register, kein Laden, kein Multiplizieren.
+		\end{column}
+		\begin{column}{0.58\textwidth}
+			\small
+			\begin{tabular}{@{}lrr@{}}
+				\toprule
+				\textbf{Ein Thread allein} & \textbf{Hash} & \textbf{Netz} \\
+				\midrule
+				Instruktionen & 25 & 2219 \\
+				Takte & 63 & 12\,476 \\
+				Takte pro Instruktion & \textbf{2,5} & \textbf{5,6} \\
+				\bottomrule
+			\end{tabular}
+		\end{column}
+	\end{columns}
+	\bigskip
+	\begin{itemize}
+		\item Ohne Laden und Multiplizieren läuft ein Thread mehr als doppelt so schnell
+		\item Er wartet also vor allem auf \textbf{Ergebnisse}, nicht auf seinen Platz im Kern
+	\end{itemize}
+	\note[item]{Hash: jhash mit 3 Wörtern. 7 mal xor, roriw, subw, dazu 4 weitere Befehle.}
+	\note[item]{Laden und Multiplizieren als Ursache ist eine Schlussfolgerung aus dem Vergleich, NVIDIA beschreibt den Aufbau des Kerns nicht.}
+\end{frame}
+
+\begin{frame}{Was für ein Multithreading ist das?}
+	\centering
+	\small
+	\begin{tabular}{@{}lll@{}}
+		\toprule
+		\textbf{Modell} & \textbf{Erwartung} & \textbf{Passt zur Messung?} \\
+		\midrule
+		Starrer Barrel, 16 Slots & 1 Thread: IPC höchstens 0,06 & nein, gemessen bis 0,40 \\
+		SMT, superskalar & Kern: IPC über 1 möglich & kein Hinweis, Grenze 1,0 \\
+		\textbf{Feingranular, single-issue} & Kern: IPC höchstens 1 & \textbf{ja} \\
+		\bottomrule
+	\end{tabular}
+
+	\bigskip
+	\begin{itemize}
+		\item Feingranular: Der Kern wählt jeden Takt einen bereiten Thread
+		\item Zur Einordnung passt auch die Literatur \cite{schimmelpfennig2026}
+		\item NVIDIA dokumentiert die Mikroarchitektur nach meiner Recherche nicht
+	\end{itemize}
+	\note[item]{0,40 = 25 Instruktionen / 63 Takte bei der Hash-Schleife. Beim neuronalen Netz sind es 0,18.}
+	\note[item]{Offener Test: rdinstret pro Thread direkt auf der DPA messen und durch rdcycle teilen.}
+	\note[item]{Laut Spezifikation zählt rdcycle die Takte des Kerns, nicht die des Threads. Das passt zu den gemessenen 1,8 GHz.}
+\end{frame}
+
+\begin{frame}{Paketverarbeitung skaliert ähnlich}
+	\centering
+	\begin{tabular}{@{}rrrr@{}}
+		\toprule
+		\textbf{Threads} & \textbf{Takte pro Paket} & \textbf{Speedup Pakete} & \textbf{Speedup neuronales Netz} \\
+		\midrule
+		1 & 919 & 1,0 & 1,0 \\
+		4 & 1010 & 3,6 & 3,6 \\
+		8 & 1320 & 5,6 & 5,4 \\
+		12 & 1785 & 6,2 & 5,7 \\
+		16 & 2339 & 6,3 & 5,7 \\
+		\bottomrule
+	\end{tabular}
+
+	\bigskip
+	\begin{itemize}
+		\item Zwei sehr verschiedene Programme, fast \textbf{dieselbe Kurve}
+		\item Die Grenze liegt also am Kern und nicht am Programm
+	\end{itemize}
+
+	\medskip
+	{\footnotesize\color{darkgray}Speedup der Pakete aus den Takten pro Paket berechnet}
+	\note[item]{Pakete: Flow-Erfassung, experiments/distributed\_hashing. 16 Threads auf einem Kern.}
+\end{frame}
+
+\section{Stärken und Schwächen}
+
+\begin{frame}{Kleine Caches: große Tabellen kosten Zeit}
+	\centering
+	\begin{tikzpicture}
+		\begin{axis}[
+			width=0.86\textwidth, height=5.5cm,
+			xmode=log, xmin=0.015, xmax=800, ymin=0, ymax=3600,
+			xtick={0.1,1,10,100}, xticklabels={{0,1},1,10,100},
+			ytick={0,1000,2000,3000}, yticklabels={0,1000,2000,3000},
+			xlabel={Größe der Flow-Tabelle in MB}, ylabel={Takte pro Paket},
+			label style={font=\footnotesize}, tick label style={font=\footnotesize},
+			axis lines=left, axis line style={draw=darkgray, -}, tick style={draw=darkgray},
+			xminorticks=false, ymajorgrids, grid style={lightgray, very thin}, clip=false,
+		]
+			\draw[darkgray, dashed] (axis cs:1.5,0) -- (axis cs:1.5,3500) node[anchor=north east, font=\footnotesize] {L2: 1,5 MB};
+			\draw[darkgray, dashed] (axis cs:3,0) -- (axis cs:3,3500) node[anchor=north west, font=\footnotesize] {L3: 3 MB};
+			\addplot[blue, very thick, mark=*, mark size=1.8pt] coordinates {
+				(0.0176,1803) (0.0352,1812) (0.0703,1803) (0.141,1823) (0.281,1852) (0.563,1916) (1.125,2042) (2.25,2291)
+				(4.5,2541) (9,2716) (18,2871) (36,2997) (72,3068) (144,3107) (288,3130) (576,3132)
+			};
+			\node[font=\footnotesize, anchor=north] at (axis cs:0.04,1700) {1803 Takte};
+			\node[font=\footnotesize, anchor=north] at (axis cs:300,3000) {3132 Takte};
+		\end{axis}
+	\end{tikzpicture}
+
+	Außerhalb des Caches kostet ein Paket bis zu \textbf{74\,\% mehr} Takte.
+	\note[item]{160 Threads mit einer gemeinsamen Tabelle, Median aus 30 Messwerten je Größe (huginn/measurements/hash\_table\_size/no\_collision\_handling).}
+	\note[item]{Mehr Takte als die 962 von vorhin, weil hier 160 Threads gleichzeitig laufen.}
+	\note[item]{Größe = Einträge mal 72 Byte, berechnet aus der Struktur im damaligen Code-Stand.}
+	\note[item]{Der Anstieg beginnt vor 1,5 MB, weil sich Paketpuffer und Queues den L2 mit der Tabelle teilen.}
+\end{frame}
+
+\begin{frame}{Synchronisation und Zähler}
+	\begin{itemize}
+		\item \textbf{Atomare Befehle:} \texttt{amoadd.w.aqrl} und \texttt{amoswap.w.aqrl}
+		\item \textbf{Kein Compare-and-Swap:} Der Compiler lehnt es für die BlueField-3 ab, obwohl die ELF-Attribute \texttt{Zalrsc} nennen
+		\item \textbf{Betriebssystem:} Aufrufe laufen über \texttt{ecall}
+		\item \textbf{\texttt{rdcycle}:} zählt laut Spezifikation die Takte des Kerns, nicht des Threads \cite{riscv-zicntr}
+		\item \textbf{\texttt{rdinstret}:} zählt die Instruktionen und ist auf der DPA verfügbar
+	\end{itemize}
+\end{frame}
+
+\begin{frame}{Beim Rechnen ist ein Arm-Kern weit voraus}
+	\centering
+	\begin{tikzpicture}[x=1.15cm, y=0.72cm, font=\footnotesize]
+		\foreach \y/\l/\v/\t in {
+			4/{DPA: 1 Thread}/0.08/{0,08},
+			3/{DPA: 1 Kern, 16 Threads}/0.45/{0,45},
+			2/{DPA: 11 Kerne, hochgerechnet}/4.96/{5,0},
+			1/{Arm A78: 1 Kern, C-Code}/2.77/{2,8},
+			0/{Arm A78: 1 Kern, NEON}/6.14/{6,1}} {
+			\node[anchor=east] at (-0.1,\y) {\l};
+			\ifnum\y>1
+				\fill[blue] (0,\y-0.28) rectangle (\v,\y+0.28);
+			\else
+				\fill[gray] (0,\y-0.28) rectangle (\v,\y+0.28);
+			\fi
+			\node[anchor=west] at (\v,\y) {\t};
+		}
+		\draw[darkgray] (0,-0.5) -- (0,4.5);
+	\end{tikzpicture}
+
+	{\footnotesize Milliarden Multiplikationen (MAC) pro Sekunde}
+
+	\medskip
+	\begin{itemize}
+		\item Ein Arm-Kern mit NEON schafft mehr als 11 volle DPA-Kerne zusammen
+		\item Hier fehlen der DPA Vektorbefehle
+	\end{itemize}
+
+	{\footnotesize\color{darkgray}Verschiedene Netze (DPA: int8, 552 MAC; Arm: int16, 85\,540 MAC), daher nur als Größenordnung}
+	\note[item]{DPA: 552 MAC in 12476 Takten bei 1,8 GHz. 16 Threads: 5,66-facher Durchsatz.}
+	\note[item]{Arm: 30,9 Mikrosekunden (C, -O3) und 13,9 Mikrosekunden (NEON) pro Inferenz, also 2,2-facher Gewinn durch NEON (experiments/neon).}
+\end{frame}
+
+\begin{frame}{Bei Paketen dreht sich das Bild}
+	\centering
+	\small
+	\begin{tabular}{@{}lrr@{}}
+		\toprule
+		\textbf{System} & \textbf{Mio.\ Pakete/s} & \textbf{Verlust} \\
+		\midrule
+		\textbf{DPA}, 176 Threads, eigener Prototyp & \textbf{20,0} & \textbf{0\,\%} \\
+		Arm, 14 Threads, Suricata ohne Regeln & 2,9 & 85\,\% \\
+		Arm, 15 Threads, Suricata mit allen Regeln (DPDK) & 2,0 & 90\,\% \\
+		\bottomrule
+	\end{tabular}
+
+	\bigskip
+	\begin{itemize}
+		\item Angeboten wurden 20 Mio.\ Pakete/s, die DPA verarbeitet \textbf{alle}
+		\item In einer anderen Messreihe erreichten 160 Threads rund \textbf{38 Mio.\ Pakete/s}
+	\end{itemize}
+
+	\medskip
+	{\footnotesize\color{darkgray}Suricata prüft Pakete deutlich gründlicher, der Vergleich zeigt daher nur die Größenordnung}
+	\note[item]{Messung vom 28.12.2026, je ein Lauf über 30 Sekunden (experiments/suricata\_baseline). Der Prototyp klassifiziert Flows mit einem kleinen neuronalen Netz.}
+	\note[item]{Zusätzlich ist beim Prototyp ein Arm-Kern mit Polling beschäftigt.}
+	\note[item]{38 Mio.: Flow-Erfassung ohne Kollisionsbehandlung und mit kleiner Tabelle.}
+\end{frame}
+
+\section{Fazit}
+
+\begin{frame}{Was noch offen ist}
+	\begin{itemize}
+		\item \textbf{Instruktionen auf der Karte zählen:} \texttt{rdinstret} soll die IPC von 1,0 bestätigen
+		\item \textbf{Hash mit 1 bis 16 Threads:} Stimmt das Modell, ist der Kern schon mit etwa 5 statt 10 Threads voll
+		\item \textbf{Einzelne Befehle messen:} Wie viele Takte dauern \texttt{lb} und \texttt{mul}?
+		\item \textbf{Watchdog:} Warum greift das Limit von 100 s nicht?
+	\end{itemize}
+	\bigskip
+	Der zweite Punkt ist eine echte Probe: Das Modell sagt das Ergebnis voraus, bevor gemessen wird.
+	\note[item]{5 Threads: Rechnerisch reichen 2,5 (1 / 0,40). Beim neuronalen Netz waren es rechnerisch 5,6 und real etwa 10, also knapp doppelt so viele.}
+\end{frame}
+
+\begin{frame}{Fazit}
+	\begin{itemize}
+		\item Die DPA tauscht hohe Einzelleistung gegen \textbf{viele einfache Threads}
+		\item Ein Thread wartet meist auf Speicher und Multiplikation, andere Threads füllen die Lücken
+		\item Ein Kern sättigt im Test bei \textbf{1 Instruktion pro Takt}, 16 Threads bringen 6-fache Leistung
+		\item \textbf{Stark} bei vielen unabhängigen Paketen, \textbf{schwach} bei reiner Rechenlast
+	\end{itemize}
+	\bigskip
+	\begin{block}{Folgerung für Programme auf der DPA}
+		Threads zuerst über die Kerne verteilen, Daten klein halten und schwere Rechnungen dem Arm überlassen.
+	\end{block}
+	\note[item]{Nächster Schritt: IPC mit rdinstret auf der Hardware bestätigen.}
+\end{frame}
+
+{\setbeamercolor{background canvas}{bg=accent}
+\begin{frame}[b, noframenumbering]
+	\color{white}
+	\Huge \vfill
+	\hspace*{0cm}\begin{minipage}{\textwidth}\scshape
+		Vielen Dank für die\\
+		Aufmerksamkeit
+	\end{minipage} \vfill\vfill
+	\thispagestyle{navigation@titlepage}
+	\Large\textbf{\insertauthor}
+	\vskip0.5em
+	\scriptsize\insertlocation,~\insertdate
+	\hfill
+	\insertemail
+\end{frame}}
+
+\backupbegin
+
+\begin{frame}{Quellen}
+	\printbibliography[heading=none]
+\end{frame}
+
+\begin{frame}{Backup: Wie genau sind die Messungen?}
+	\begin{itemize}
+		\item \textbf{Takt:} \texttt{rdcycle} und \texttt{rdtime} ergeben über 130 s 1,80 GHz
+		\item \textbf{Wiederholbar:} 302 von 303 Läufen mit je 10 Mio.\ Hashes brauchten exakt 630\,000\,017 Takte
+		\item \textbf{Linear:} von 10 bis 100\,000 Inferenzen konstant 12\,300 bis 12\,600 Takte pro Inferenz
+		\item \textbf{Instruktionen:} am kompilierten Code gezählt, noch nicht mit \texttt{rdinstret} auf der DPA bestätigt
+	\end{itemize}
+\end{frame}
+
+\backupend
+
+\end{document}
