@@ -410,6 +410,139 @@ __dpa_global__ void pkt_handler(uint64_t arg) {
 	\note[item]{Schon das Training simuliert die int16-Rundung. So rechnet das Netz auf der Karte wie im Training.}
 \end{frame}
 
+\begin{frame}[fragile]{Der Serializer: vom Modell zum JSON}
+	\begin{columns}[t]
+		\begin{column}{0.5\textwidth}
+			\textbf{Python: Schichten auslesen}
+			\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize]
+def f32_to_int16(value):
+    return round(max(min(
+        value * 32768, 32767), -32768))
+
+for name, m in model.named_modules():
+    if isinstance(m, torch.nn.Linear):
+        layers.append((m.in_features,
+                       m.out_features))
+        weights.append([
+            f32_to_int16(w.item())
+            for w in m.weight.view(-1)])
+\end{lstlisting}
+		\end{column}
+		\begin{column}{0.46\textwidth}
+			\textbf{Ergebnis: JSON}
+			\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+{
+  "type": "torch_neural_network",
+  "model_def": {
+    "num_layers": 4,
+    "layers":  [[14, 16], [16, 16],
+                [16, 8], [8, 1]],
+    "weights": [[-4621, -4242, ...],
+                ...],
+    "biases":  [[2235, 1453, ...],
+                ...]
+  }
+}
+\end{lstlisting}
+		\end{column}
+	\end{columns}
+	\medskip
+	\begin{itemize}
+		\item Aus dem Gewicht $-0{,}141$ wird die ganze Zahl \textbf{$-4621$} (mal $2^{15}$, gerundet)
+		\item Werte außerhalb von $-1$ bis knapp $1$ werden auf den Rand begrenzt
+	\end{itemize}
+	\note[item]{Code gekürzt aus huginn/model-compiler/src/model\_compiler/model\_serializer.py. Die Biases werden genauso umgerechnet.}
+	\note[item]{JSON gekürzt, es ist das MLP zur SSH-Erkennung (14-16-16-8-1).}
+	\note[item]{-4621 / 32\,768 = -0,141. Darstellbar sind -1 bis knapp 1.}
+\end{frame}
+
+\begin{frame}[fragile]{Der Compiler: Netze entstehen aus einer Vorlage}
+	\begin{columns}[t]
+		\begin{column}{0.5\textwidth}
+			\textbf{Jinja2-Vorlage}
+			\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+{% for i in range(0, num_layers) %}
+#define NN_H{{ i }} {{ layers[i][0] }}
+{% endfor %}
+...
+{% for i in range(0, num_layers) %}
+layer({% if i == 0 %}input
+      {% else %}v{{ i }}{% endif %},
+      w{{ i+1 }}, b{{ i+1 }}, ...);
+{% endfor %}
+\end{lstlisting}
+		\end{column}
+		\begin{column}{0.46\textwidth}
+			\textbf{Erzeugter C-Code}
+			\begin{lstlisting}[language=C, basicstyle=\ttfamily\scriptsize]
+#define NN_H0 14
+#define NN_H1 16
+#define NN_H2 16
+#define NN_H3 8
+...
+layer(input, w1, b1, v1, ...);
+layer(v1, w2, b2, v2, ...);
+layer(v2, w3, b3, v3, ...);
+layer(v3, w4, b4, output, ...);
+\end{lstlisting}
+		\end{column}
+	\end{columns}
+	\medskip
+	\begin{itemize}
+		\item Die Vorlage läuft über die Schichten im JSON, \textbf{pro Schicht ein Aufruf}
+		\item Gewichte landen als \texttt{static const int16_t w1[] = \{-4621, ...\}} im Header
+		\item Neues Training, gleiche Merkmale: \textbf{nur der Header} wird ausgetauscht
+	\end{itemize}
+	\note[item]{Vorlage gekürzt aus huginn/model-compiler/templates/binary-model.h.jinja, C-Code aus huginn/src/model.h.}
+	\note[item]{Weggelassen: letzte Größe NN\_H4 = 1, die Dimensionen und der Schalter für ReLU. In der letzten Schicht ist ReLU aus.}
+	\note[item]{v1 bis v3 sind die Zwischenergebnisse und liegen auf dem Stack.}
+\end{frame}
+
+\begin{frame}[fragile]{Der Compiler: Bäume werden rekursiv übersetzt}
+	\begin{columns}[t]
+		\begin{column}{0.53\textwidth}
+			\textbf{Python: ein Knoten, ein \texttt{if}}
+			\begin{lstlisting}[language=Python, basicstyle=\ttfamily\scriptsize]
+def handle_tree(tree, n):
+    f = tree["feature"][n]
+    t = tree["threshold"][n]
+    if f == -2:  # Blatt
+        v = tree["value"][n][1]
+        return f"return {v};"
+    left  = tree["children_left"][n]
+    right = tree["children_right"][n]
+    return (f"if (input[{f}] <= {t}) {{"
+            + handle_tree(tree, left)
+            + "} else {"
+            + handle_tree(tree, right)
+            + "}")
+\end{lstlisting}
+		\end{column}
+		\begin{column}{0.43\textwidth}
+			\textbf{Eingabe: Baum als JSON}
+			\begin{lstlisting}[basicstyle=\ttfamily\scriptsize]
+"feature":
+    [11, 7, 12, 6, ...],
+"threshold":
+    [0, 12230, 0, 66, ...],
+"children_left":
+    [1, 2, 3, 4, ...],
+"children_right":
+    [250, 157, 84, 47, ...]
+\end{lstlisting}
+		\end{column}
+	\end{columns}
+	\medskip
+	\begin{itemize}
+		\item Knoten 0: \texttt{if (input[11] <= 0)}, links folgt Knoten 1, rechts 250
+		\item Jeder Baum wird eine C-Funktion, am Ende \textbf{stimmen alle 10 Bäume ab}
+	\end{itemize}
+	\note[item]{Code vereinfacht aus compile\_random\_forest in huginn/model-compiler/src/model\_compiler/model\_compiler.py, ohne Einrückung und Zeilenumbrüche.}
+	\note[item]{scikit-learn markiert Blätter mit feature = -2. value ist auf 0 und 1 gerundet, Index 1 ist die Klasse Angriff.}
+	\note[item]{Die Schwellen rundet der Serializer ab. Das ist erlaubt, weil die Merkmale ganze Zahlen sind. Zeitabstände rechnet er vorher in µs um.}
+	\note[item]{Bei Gleichstand entscheidet der Forest auf Angriff.}
+\end{frame}
+
 \begin{frame}[fragile]{Was der Compiler erzeugt}
 	\begin{columns}[t]
 		\begin{column}{0.5\textwidth}
