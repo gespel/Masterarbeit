@@ -90,7 +90,7 @@ class ModelSerializer:
                 for weight_index in range(0, param.weight.numel()):
                     weight = param.weight.view(-1)[weight_index].item()
                     if isinstance(weight, float):
-                        if data_type == "int16":
+                        if data_type == "int16_t":
                             layers_weights.append(self.f32_to_int16(weight))
                         else:
                             layers_weights.append(weight)
