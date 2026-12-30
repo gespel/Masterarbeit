@@ -17,16 +17,19 @@ class ModelSerializer:
         print("ModelSerializer initialized!")
         self.model_string = ""
 
+    def quantize(self, value: float, bits: int) -> int:
+        scale = 1 << bits
+        qmin, qmax = -(1 << bits), (1 << bits) - 1
+        return round(max(min(value * scale, qmax), qmin))
+
     def f32_to_int8(self, value: float) -> int:
-        scale = 128.0
-        return round(max(min(value * scale, 127), -128))
+        return self.quantize(value, 7)
     
     def f32_to_int16(self, value: float) -> int:
-        return round(max(min(value * Q_SCALE, Q_MAX), Q_MIN))
+        return self.quantize(value, 15)
 
     def f32_to_int32(self, value: float) -> int:
-        scale = 2147483647.0
-        return round(max(min(value * scale, 2147483647), -2147483648))
+        return self.quantize(value, 31)
 
     def _serialize_random_forest(self, model: RandomForestClassifier) -> str:
         out = {}
@@ -100,7 +103,7 @@ class ModelSerializer:
                 for bias_index in range(0, param.bias.numel()):
                     bias = param.bias.view(-1)[bias_index].item()
                     if isinstance(bias, float):
-                        if data_type == "int16":
+                        if data_type == "int16_t":
                             layers_biases.append(self.f32_to_int16(bias))
                         else:
                             layers_biases.append(bias)
