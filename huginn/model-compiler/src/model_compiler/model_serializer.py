@@ -89,8 +89,12 @@ class ModelSerializer:
                 for weight_index in range(0, param.weight.numel()):
                     weight = param.weight.view(-1)[weight_index].item()
                     if isinstance(weight, float):
-                        if data_type == "int16_t":
+                        if data_type == "int8_t":
+                            layers_weights.append(self.f32_to_int8(weight))
+                        elif data_type == "int16_t":
                             layers_weights.append(self.f32_to_int16(weight))
+                        elif data_type == "int32_t":
+                            layers_weights.append(self.f32_to_int32(weight))
                         else:
                             layers_weights.append(weight)
                     else:
@@ -99,8 +103,12 @@ class ModelSerializer:
                 for bias_index in range(0, param.bias.numel()):
                     bias = param.bias.view(-1)[bias_index].item()
                     if isinstance(bias, float):
-                        if data_type == "int16_t":
+                        if data_type == "int8_t":
+                            layers_biases.append(self.f32_to_int8(bias))
+                        elif data_type == "int16_t":
                             layers_biases.append(self.f32_to_int16(bias))
+                        elif data_type == "int32_t":
+                            layers_biases.append(self.f32_to_int32(bias))
                         else:
                             layers_biases.append(bias)
                     else:
