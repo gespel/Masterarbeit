@@ -8,10 +8,6 @@ from sklearn.ensemble import RandomForestClassifier
 import pickle
 from flow_model.model import AnomalyDetectionNet, QLinear, QReLU
 
-FRAC_BITS = 15
-Q_SCALE = 1 << FRAC_BITS
-Q_MIN, Q_MAX = -(1 << 15), (1 << 15) - 1
-
 class ModelSerializer:
     def __init__(self):
         print("ModelSerializer initialized!")
