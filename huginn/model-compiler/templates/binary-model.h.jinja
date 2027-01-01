@@ -6,7 +6,7 @@ static void {{ model_function_prefix }}layer(const {{ model.data_type }} *in, co
     for (int r = 0; r < rows; r++) {
         int64_t acc = 0;
         for (int c = 0; c < cols; c++)
-            acc += (int32_t)w[r * cols + c] * (int32_t)in[c];
+            acc += (int64_t)w[r * cols + c] * in[c];
         acc >>= {{ model_function_prefix }}NN_SHIFT;
         acc += b[r];
         if (relu && acc < 0)
