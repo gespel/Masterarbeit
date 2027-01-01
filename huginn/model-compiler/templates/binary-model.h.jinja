@@ -11,10 +11,10 @@ static void {{ model_function_prefix }}layer(const {{ model.data_type }} *in, co
         acc += b[r];
         if (relu && acc < 0)
             acc = 0;
-        if (acc > INT16_MAX)
-            acc = INT16_MAX;
-        if (acc < INT16_MIN)
-            acc = INT16_MIN;
+        if (acc > {% if model.data_type == "int8_t" %}INT8_MAX{% elif model.data_type == "int16_t" %}INT16_MAX{% else %}INT32_MAX{% endif %})
+            acc = {% if model.data_type == "int8_t" %}INT8_MAX{% elif model.data_type == "int16_t" %}INT16_MAX{% else %}INT32_MAX{% endif %};
+        if (acc < {% if model.data_type == "int8_t" %}INT8_MIN{% elif model.data_type == "int16_t" %}INT16_MIN{% else %}INT32_MIN{% endif %})
+            acc = {% if model.data_type == "int8_t" %}INT8_MIN{% elif model.data_type == "int16_t" %}INT16_MIN{% else %}INT32_MIN{% endif %};
         out[r] = ({{ model.data_type }})acc;
     }
 }
