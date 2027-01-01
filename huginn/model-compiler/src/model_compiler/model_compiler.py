@@ -112,14 +112,32 @@ class ModelCompiler:
     def compile_mlp_jinja(self, model_json: dict) -> str:
         with open("templates/binary-model.h.jinja", "r") as f:
             header_template = Template(f.read())
-        return header_template.render(model=model_json, model_function_prefix=self.model_function_prefix, frac_bits=FRAC_BITS)
+        frac_bits = 0
+        if model_json["data_type"] == "int8_t":
+            frac_bits = 8 - 1
+        elif model_json["data_type"] == "int16_t":
+            frac_bits = 16 - 1
+        elif model_json["data_type"] == "int32_t":
+            frac_bits = 32 - 1
+        else:
+            raise Exception("Datatype is not allowed! Only use int8_t, int16_t or int32_t")
+        return header_template.render(model=model_json, model_function_prefix=self.model_function_prefix, frac_bits=frac_bits)
 
     def compile_autoencoder_jinja(self, model_json: dict) -> str:
         if model_json["model_def"]["layers"][0][0] != model_json["model_def"]["layers"][-1][1]:
             raise Exception("Model input dimension is not equal to output dimension")
         with open("templates/autoencoder.h.jinja", "r") as f:
             header_template = Template(f.read())
-        return header_template.render(model=model_json, model_function_prefix=self.model_function_prefix, frac_bits=FRAC_BITS)
+        frac_bits = 0
+        if model_json["data_type"] == "int8_t":
+            frac_bits = 8 - 1
+        elif model_json["data_type"] == "int16_t":
+            frac_bits = 16 - 1
+        elif model_json["data_type"] == "int32_t":
+            frac_bits = 32 - 1
+        else:
+            raise Exception("Datatype is not allowed! Only use int8_t, int16_t or int32_t")
+        return header_template.render(model=model_json, model_function_prefix=self.model_function_prefix, frac_bits=frac_bits)
     
     def compile_random_forest(self, model_json: dict) -> str:
         out = "#include <stdint.h>\n\n"
